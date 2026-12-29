@@ -1,0 +1,13 @@
+**
+!apps/
+!apps/api/
+!apps/api/*.py
+!apps/api/pyproject.toml
+!apps/worker/
+!apps/worker/*.py
+!apps/worker/pyproject.toml
+!packages/
+!packages/**/*.py
+!packages/**/pyproject.toml
+!uv.lock
+!pyproject.toml

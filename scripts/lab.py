@@ -1,0 +1,46 @@
+"""Local, disposable lab. Never load a shell script as configuration."""
+import argparse
+import os
+import secrets
+import subprocess
+from pathlib import Path
+
+ENV = Path(".agentforge/lab.env")
+
+
+def setup(path: Path = ENV) -> None:
+    path.parent.mkdir(exist_ok=True, parents=True)
+    try:
+        with path.open("x", encoding="ascii") as f:
+            if os.name == "posix":
+                path.chmod(0o600)
+            for key in ("DB_PASSWORD", "QUEUE_PASSWORD"):
+                f.write(f"{key}={secrets.token_hex(32)}\n")
+    except FileExistsError:
+        if not path.is_file():
+            raise
+
+
+def compose(*args: str) -> None:
+    if os.getenv("AF_PROFILE", "lab") != "lab":
+        raise SystemExit("Lab profile required")
+    env = {k: v for k, v in os.environ.items() if k not in
+           {"DB_PASSWORD", "QUEUE_PASSWORD", "COMPOSE_FILE", "COMPOSE_PROJECT_NAME"}}
+    subprocess.run(["docker", "compose", "--env-file", str(ENV), "-f", "compose.yaml",
+                    "-p", "agentforge-lab", *args], env=env, check=True)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    actions = {"up": ["up", "-d", "--build", "--wait"], "down": ["down"],
+               "logs": ["logs", "--tail=100"]}
+    parser.add_argument("action", choices=["setup", *actions])
+    args = parser.parse_args()
+    if args.action == "setup":
+        setup()
+    else:
+        compose(*actions[args.action])
+
+
+if __name__ == "__main__":
+    main()
