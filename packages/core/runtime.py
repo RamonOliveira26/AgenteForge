@@ -19,9 +19,12 @@ class Settings(BaseSettings):
     database_url: SecretStr | None = None
     redis_url: SecretStr | None = None
     local_demo: bool = False
+    lab_oidc: bool = False
 
     @model_validator(mode="after")
     def validate_profile(self) -> Self:
+        if self.lab_oidc and (self.profile != "lab" or not self.local_demo):
+            raise ValueError("Lab identity requires local mode")
         if self.profile in {"production", "staging"}:
             if self.local_demo or not self.database_url or not self.redis_url:
                 raise ValueError("External profiles require dedicated services without demo access")

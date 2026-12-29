@@ -5,6 +5,8 @@ import secrets
 import subprocess
 from pathlib import Path
 
+from realm import provision
+
 ENV = Path(".agentforge/lab.env")
 
 
@@ -29,7 +31,9 @@ def compose(*args: str) -> None:
         raise SystemExit("Lab profile required")
     env = {k: v for k, v in os.environ.items() if k not in
            {"DB_PASSWORD", "QUEUE_PASSWORD", "APP_PASSWORD", "COMPOSE_FILE", "COMPOSE_PROJECT_NAME"}}
-    subprocess.run(["docker", "compose", "--env-file", str(ENV), "-f", "compose.yaml",
+    extra = ["-f","ops/identity.yaml"] if os.getenv("AF_LAB_OIDC") == "true" else []
+    env.pop("REALM_PATH", None)
+    subprocess.run(["docker", "compose", "--env-file", str(ENV), "-f", "compose.yaml", *extra,
                     "-p", "agentforge-lab", *args], env=env, check=True)
 
 
@@ -37,8 +41,14 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     actions = {"up": ["up", "-d", "--build", "--wait"], "down": ["down"],
                "logs": ["logs", "--tail=100"]}
-    parser.add_argument("action", choices=["setup", *actions])
+    parser.add_argument("action", choices=["setup", "identity", *actions])
     args = parser.parse_args()
+    if args.action == "identity":
+        provision()
+        os.environ["AF_LAB_OIDC"] = "true"
+        args.action = "up"
+    if args.action == "down" and Path(".agentforge/identity/forge-realm.json").exists():
+        os.environ["AF_LAB_OIDC"] = "true"
     if args.action == "setup":
         setup()
     else:

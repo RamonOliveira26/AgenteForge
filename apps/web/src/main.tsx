@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { readVersion } from './client'
+import { client, readVersion } from './client'
 import './style.css'
 import { Investigation } from './Investigation'
 
@@ -19,6 +19,19 @@ const labels = {
 
 function App() {
   const [locale, setLocale] = useState<'pt-BR' | 'en'>(localStorage.language === 'en' ? 'en' : 'pt-BR')
+  const [access, setAccess] = useState<'pending'|'demo'|'signed'|'guest'|'failure'>('pending')
+  useEffect(() => {
+    client.GET('/api/v1/auth/me', {signal:AbortSignal.timeout(12000)}).then(({data,response}) => {
+      if (response.status === 404) setAccess('demo')
+      else if (data) setAccess(data.authenticated ? 'signed' : 'guest')
+      else setAccess('failure')
+    }).catch(() => setAccess('failure'))
+  }, [])
+  async function logout() {
+    const {response} = await client.POST('/api/v1/auth/logout', {})
+    if (response.ok) location.replace('/')
+    else setAccess('failure')
+  }
   const t = labels[locale]
   const [state, setState] = useState<'wait' | 'ok' | 'error'>('wait')
   const [version, setVersion] = useState('')
@@ -58,7 +71,10 @@ function App() {
           {state === 'error' ? t.retry : t.refresh}
         </button>
       </section>
-      <Investigation locale={locale} />
+      {access === 'guest' && <article><a href="/api/v1/auth/login">{locale === 'en' ? 'Sign in' : 'Entrar'}</a></article>}
+      {access === 'failure' && <p role="alert">{t.error}</p>}
+      {access === 'signed' && <button onClick={logout}>{locale === 'en' ? 'Sign out' : 'Sair'}</button>}
+      {(access === 'demo' || access === 'signed') && <Investigation locale={locale} />}
     </main>
   </>
 }

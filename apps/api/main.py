@@ -1,9 +1,10 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Response
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from pydantic import BaseModel
 
+from apps.api.auth import current, routes
 from apps.api.contracts import install_contracts
 from apps.api.lab import lab_routes
 from packages.core.runtime import VERSION, Settings, log, ready
@@ -32,7 +33,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.config = config
     install_contracts(app)
     if config.profile == "lab" and config.local_demo:
-        app.include_router(lab_routes(config))
+        if config.lab_oidc:
+            app.include_router(routes(config))
+
+            def signed_in(request: Request) -> None:
+                if not current(config, request).authenticated:
+                    raise HTTPException(401)
+
+            app.include_router(lab_routes(config), dependencies=[Depends(signed_in)])
+        else:
+            app.include_router(lab_routes(config))
 
     @app.get("/healthz")
     def health() -> Health:

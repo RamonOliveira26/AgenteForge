@@ -6,6 +6,9 @@ PHASE ?= 1
 setup:
 	$(PYTHON) scripts/quality.py setup
 
+identity: setup
+	$(PYTHON) scripts/lab.py identity
+
 up: setup
 	$(PYTHON) scripts/lab.py up
 

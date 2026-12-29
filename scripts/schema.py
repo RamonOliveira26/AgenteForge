@@ -9,7 +9,7 @@ OUTPUT = Path("docs/api/openapi.json")
 
 
 def export() -> bytes:
-    schema = create_app(Settings(profile="lab", local_demo=True)).openapi()
+    schema = create_app(Settings(profile="lab", local_demo=True, lab_oidc=True)).openapi()
     return (json.dumps(schema, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode()
 
 
