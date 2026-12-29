@@ -11,6 +11,7 @@ test('OIDC server session, two tabs and logout', async ({page,context}) => {
   await page.locator('#password').fill(operator.credentials[0].value)
   await page.locator('#kc-login').click()
   await expect(page.getByRole('button',{name:'Sair'})).toBeVisible()
+  await expect(page.getByLabel('Incidente', {exact:true})).toBeVisible()
   const session = (await context.cookies()).find(c => c.name === 'af_session')
   expect(session?.httpOnly).toBe(true)
   expect(session?.sameSite).toBe('Lax')

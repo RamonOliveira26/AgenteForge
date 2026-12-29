@@ -6,6 +6,7 @@ import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from lab import setup
@@ -39,6 +40,11 @@ def main() -> None:
                          "SELECT (SELECT count(*) FROM organizations), "
                          "(SELECT count(*) FROM workflow_versions), (SELECT count(*) FROM incidents)")
             assert counts == "2|1|3"
+            admins = run("exec", "-T", "db", "psql", "-U", "forge", "-Atc", """
+                SELECT count(DISTINCT tenant_id) FROM memberships
+                WHERE 'Admin'=ANY(roles) AND status='active'
+            """)
+            assert admins == "2"
             base = "http://" + run("port", "api", "8100")
             discovery = get("/api/v1/lab")
             assert len(discovery["incidents"]) == 3
@@ -59,6 +65,27 @@ def main() -> None:
             assert get(location) == snapshot
             assert get("/api/v1/incidents/INC-001") == case
             print("Migration, double seed, admission and API restart passed")
+            run("exec", "-T", "db", "psql", "-U", "forge", "-c", """
+                UPDATE memberships SET status='disabled' WHERE user_id IN
+                (SELECT id FROM users WHERE issuer='urn:agentforge:lab' AND subject='operator')
+            """)
+            try:
+                get(location)
+            except HTTPError as exc:
+                assert exc.code == 403
+            else:
+                raise AssertionError("Revoked member still had read access")
+            run("exec", "-T", "api", "python", "-c", """
+from apps.worker.investigation import tick
+from packages.core.runtime import Settings
+assert tick(Settings())
+""")
+            outcome = run("exec", "-T", "db", "psql", "-U", "forge", "-Atc", """
+                SELECT r.state,e.kind FROM runs r JOIN events e ON e.run_id=r.id
+                AND e.tenant_id=r.tenant_id ORDER BY e.sequence DESC LIMIT 1
+            """)
+            assert outcome == "cancelled|permission_revoked"
+            print("Immediate read denial and worker revocation passed")
         finally:
             run("down", "--volumes")
 

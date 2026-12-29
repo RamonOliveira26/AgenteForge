@@ -3,6 +3,7 @@ from psycopg.errors import UndefinedTable
 from psycopg.types.json import Jsonb
 
 from packages.core.investigation import Investigator, Rules, Source
+from packages.core.policy import allowed
 from packages.core.runtime import Settings, ready
 from packages.storage.lab import connect
 
@@ -10,7 +11,7 @@ from packages.storage.lab import connect
 def consume(config: Settings, provider: Investigator) -> bool:
     with connect(config) as conn:
         run = conn.execute("""
-            SELECT r.id, r.tenant_id, i.sources FROM runs r
+            SELECT r.id, r.tenant_id, r.requested_by, i.sources FROM runs r
             JOIN incidents i USING (tenant_id, incident_id)
             JOIN organizations o ON o.id=r.tenant_id
             WHERE r.state='queued' AND o.name='Aurora'
@@ -19,6 +20,21 @@ def consume(config: Settings, provider: Investigator) -> bool:
         if not run:
             return False
         key = (run["tenant_id"], run["id"])
+        membership = conn.execute("""
+            SELECT m.roles FROM memberships m JOIN users u ON u.id=m.user_id
+            JOIN organizations o ON o.id=m.tenant_id
+            WHERE m.tenant_id=%s AND m.user_id=%s AND m.status='active'
+            AND u.status='active' AND o.status='active'
+        """, (run["tenant_id"], run["requested_by"])).fetchone()
+        if not membership or not allowed(membership["roles"], "execute", active=True):
+            conn.execute("""
+                UPDATE runs SET state='cancelled',version=version+1 WHERE tenant_id=%s AND id=%s
+            """, key)
+            conn.execute("""
+                INSERT INTO events (tenant_id,run_id,sequence,kind)
+                VALUES (%s,%s,2,'permission_revoked')
+            """, key)
+            return True
         conn.execute("""
             UPDATE runs SET state='running',version=version+1 WHERE tenant_id=%s AND id=%s
         """, key)

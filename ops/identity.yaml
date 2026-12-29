@@ -1,4 +1,7 @@
 services:
+  migrate:
+    volumes:
+      - ${REALM_PATH:-./.agentforge/identity/forge-realm.json}:/run/forge-realm.json:ro
   api:
     environment:
       AF_LAB_OIDC: "true"

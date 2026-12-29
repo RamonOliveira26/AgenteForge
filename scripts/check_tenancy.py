@@ -40,7 +40,7 @@ def main() -> None:
             before = sql("SELECT row_to_json(e)::text FROM events e")
             run("run", "--rm", "migrate")
             assert before and sql("SELECT row_to_json(e)::text FROM events e") == before
-            assert sql("SELECT count(*) FROM memberships") == "2"
+            assert sql("SELECT count(*) FROM memberships") == "3"
             assert sql("SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname='forge_app'") == "f"
             sql("""
                 DO $$

@@ -3,9 +3,10 @@ import json
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Header, HTTPException, Query, Response
+from fastapi import APIRouter, Header, HTTPException, Query, Request, Response
 
 from apps.api.contracts import CaseID, Contract, Event, Events, Incident, Page, Run
+from apps.api.permissions import authorize
 from packages.core.investigation import Report
 from packages.core.runtime import Settings
 from packages.storage.lab import connect
@@ -26,8 +27,9 @@ def lab_routes(config: Settings) -> APIRouter:
     router = APIRouter(prefix="/api/v1")
 
     @router.get("/lab")
-    def discovery() -> Lab:
+    def discovery(request: Request) -> Lab:
         with connect(config) as conn:
+            authorize(conn, config, request, "read")
             row = conn.execute("""
                 SELECT w.id, w.tenant_id FROM workflow_versions w
                 JOIN organizations o ON o.id=w.tenant_id
@@ -42,8 +44,9 @@ def lab_routes(config: Settings) -> APIRouter:
             return Lab(workflow_version_id=row["id"], incidents=[Incident(**c) for c in cases])
 
     @router.get("/incidents/{case_id}")
-    def incident(case_id: CaseID) -> Incident:
+    def incident(request: Request, case_id: CaseID) -> Incident:
         with connect(config) as conn:
+            authorize(conn, config, request, "read")
             row = conn.execute("""
                 SELECT incident_id,title,observed_at FROM incidents i
                 JOIN organizations o ON o.id=i.tenant_id
@@ -54,11 +57,12 @@ def lab_routes(config: Settings) -> APIRouter:
             return Incident(**row)
 
     @router.post("/runs", status_code=202)
-    def start(body: Start, response: Response,
+    def start(request: Request, body: Start, response: Response,
               idempotency_key: Annotated[str, Header(min_length=1, max_length=128)]) -> Run:
         canonical = json.dumps(body.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))
         digest = hashlib.sha256(canonical.encode()).hexdigest()
         with connect(config) as conn:
+            actor = authorize(conn, config, request, "execute")
             target = conn.execute("""
                 SELECT o.id FROM organizations o
                 JOIN workflow_versions w ON w.tenant_id=o.id
@@ -69,10 +73,10 @@ def lab_routes(config: Settings) -> APIRouter:
                 raise HTTPException(404)
             org = target["id"]
             created = conn.execute("""
-                INSERT INTO runs (tenant_id, workflow_version_id, incident_id, strategy, key, body_hash)
-                VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT (tenant_id,key) DO NOTHING RETURNING id
+                INSERT INTO runs (tenant_id, workflow_version_id, incident_id, strategy, key, body_hash, requested_by)
+                VALUES (%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (tenant_id,key) DO NOTHING RETURNING id
             """, (org, body.workflow_version_id, body.incident_id, body.strategy,
-                  idempotency_key, digest)).fetchone()
+                  idempotency_key, digest, actor.user_id)).fetchone()
             if created:
                 conn.execute("""
                     INSERT INTO events (tenant_id, run_id, sequence, kind) VALUES (%s,%s,1,'queued')
@@ -88,8 +92,9 @@ def lab_routes(config: Settings) -> APIRouter:
             return result
 
     @router.get("/runs/{run_id}")
-    def snapshot(run_id: UUID) -> Run:
+    def snapshot(request: Request, run_id: UUID) -> Run:
         with connect(config) as conn:
+            authorize(conn, config, request, "read")
             row = conn.execute("""
                 SELECT r.id,workflow_version_id,incident_id,strategy,state,version,created_at
                 FROM runs r JOIN organizations o ON o.id=r.tenant_id
@@ -100,9 +105,10 @@ def lab_routes(config: Settings) -> APIRouter:
             return Run(**row)
 
     @router.get("/runs/{run_id}/events")
-    def history(run_id: UUID, page: Annotated[Page, Query()]) -> Events:
-        snapshot(run_id)
+    def history(request: Request, run_id: UUID, page: Annotated[Page, Query()]) -> Events:
+        snapshot(request, run_id)
         with connect(config) as conn:
+            authorize(conn, config, request, "read")
             rows = conn.execute("""
                 SELECT run_id,sequence,kind,occurred_at FROM events e
                 JOIN organizations o ON o.id=e.tenant_id
@@ -111,8 +117,9 @@ def lab_routes(config: Settings) -> APIRouter:
             return Events.window([Event(**row) for row in rows], page)
 
     @router.get("/runs/{run_id}/report")
-    def report(run_id: UUID) -> Report:
+    def report(request: Request, run_id: UUID) -> Report:
         with connect(config) as conn:
+            authorize(conn, config, request, "read")
             row = conn.execute("""
                 SELECT payload FROM events e JOIN organizations o ON o.id=e.tenant_id
                 WHERE o.name='Aurora' AND run_id=%s AND kind='report'

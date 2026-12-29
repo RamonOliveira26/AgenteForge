@@ -1,0 +1,31 @@
+from typing import Any
+
+import psycopg
+from fastapi import HTTPException, Request
+
+from apps.api.auth import ISSUER, digest
+from packages.core.policy import Actor, allowed
+from packages.core.runtime import Settings
+
+
+def authorize(conn: psycopg.Connection[dict[str, Any]], config: Settings, request: Request,
+              action: str) -> Actor:
+    issuer = ISSUER if config.lab_oidc else "urn:agentforge:lab"
+    if config.lab_oidc:
+        row = conn.execute("""
+            SELECT subject FROM web_sessions WHERE issuer=%s AND id=%s AND expires_at>now()
+        """, (issuer, digest(request.cookies.get("af_session", "")))).fetchone()
+        if not row:
+            raise HTTPException(401)
+        subject = row["subject"]
+    else:
+        subject = "operator"
+    membership = conn.execute("""
+        SELECT m.user_id, m.tenant_id, m.roles FROM memberships m
+        JOIN users u ON u.id=m.user_id JOIN organizations o ON o.id=m.tenant_id
+        WHERE u.issuer=%s AND u.subject=%s AND o.name='Aurora'
+        AND m.status='active' AND u.status='active' AND o.status='active'
+    """, (issuer, subject)).fetchone()
+    if not membership or not allowed(membership["roles"], action, active=True):
+        raise HTTPException(403)
+    return Actor(membership["tenant_id"],membership["user_id"],tuple(membership["roles"]))

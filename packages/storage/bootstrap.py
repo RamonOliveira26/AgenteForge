@@ -1,6 +1,8 @@
 """Privileged entrypoint for a disposable lab database only."""
+import json
 import os
 import re
+from pathlib import Path
 
 import psycopg
 from alembic import command
@@ -21,6 +23,20 @@ def migrate() -> None:
     command.upgrade(Config("alembic.ini"), "head")
     with psycopg.connect(config.database_url.get_secret_value()) as conn:
         conn.execute(sql.SQL("ALTER ROLE forge_app PASSWORD {}").format(sql.Literal(password)))
+        realm = Path("/run/forge-realm.json")
+        if realm.exists():
+            mapping = {"operator": ("Aurora","Operator"), "approver": ("Aurora","Approver"),
+                       "viewer": ("Boreal","Viewer")}
+            for account in json.loads(realm.read_text())["users"]:
+                tenant, role = mapping[account["username"]]
+                issuer = "http://127.0.0.1:18180/realms/forge"
+                conn.execute("INSERT INTO users(issuer,subject) VALUES(%s,%s) ON CONFLICT DO NOTHING",
+                             (issuer, account["id"]))
+                conn.execute("""
+                    INSERT INTO memberships (tenant_id,user_id,roles)
+                    SELECT o.id,u.id,ARRAY[%s]::text[] FROM organizations o CROSS JOIN users u
+                    WHERE o.name=%s AND u.issuer=%s AND u.subject=%s ON CONFLICT DO NOTHING
+                """, (role,tenant,issuer,account["id"]))
     org, version = seed(config)
     print(f"Aurora {org} workflow {version}")
 
