@@ -2,7 +2,7 @@
 name = "agentforge"
 version = "1.0.0.dev0"
 requires-python = ">=3.12,<3.13"
-dependencies = ["agentforge-api", "agentforge-worker", "agentforge-core"]
+dependencies = ["agentforge-api", "agentforge-worker", "agentforge-core", "alembic>=1.16,<2", "sqlalchemy>=2.0,<3"]
 
 [tool.uv.workspace]
 members = ["apps/api", "apps/worker", "packages/core"]

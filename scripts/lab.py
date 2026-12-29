@@ -40,6 +40,9 @@ def main() -> None:
         setup()
     else:
         compose(*actions[args.action])
+        if args.action == "up":
+            compose("exec", "-T", "api", "alembic", "upgrade", "head")
+            compose("exec", "-T", "api", "python", "-m", "packages.storage.lab")
 
 
 if __name__ == "__main__":

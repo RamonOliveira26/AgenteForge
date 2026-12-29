@@ -11,4 +11,6 @@ ENV PATH="/srv/.venv/bin:$PATH" PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 COPY apps/api apps/api
 COPY apps/worker apps/worker
 COPY packages packages
+COPY alembic.ini ./
+COPY examples/incidents examples/incidents
 USER 65532:65532

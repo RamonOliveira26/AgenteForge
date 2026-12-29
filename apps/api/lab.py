@@ -1,0 +1,101 @@
+import hashlib
+import json
+from typing import Annotated, Literal
+from uuid import UUID
+
+from fastapi import APIRouter, Header, HTTPException, Response
+
+from apps.api.contracts import CaseID, Contract, Incident, Run
+from packages.core.runtime import Settings
+from packages.storage.lab import connect
+
+
+class Start(Contract):
+    workflow_version_id: UUID
+    incident_id: CaseID
+    strategy: Literal["single", "multi"]
+
+
+class Lab(Contract):
+    workflow_version_id: UUID
+    incidents: list[Incident]
+
+
+def lab_routes(config: Settings) -> APIRouter:
+    router = APIRouter(prefix="/api/v1")
+
+    @router.get("/lab")
+    def discovery() -> Lab:
+        with connect(config) as conn:
+            row = conn.execute("""
+                SELECT w.id, w.tenant_id FROM workflow_versions w
+                JOIN organizations o ON o.id=w.tenant_id
+                WHERE o.name='Aurora' AND w.name='lab' AND w.revision=1
+            """).fetchone()
+            if row is None:
+                raise HTTPException(503)
+            cases = conn.execute("""
+                SELECT incident_id, title, observed_at FROM incidents
+                WHERE tenant_id=%s ORDER BY incident_id LIMIT 100
+            """, (row["tenant_id"],)).fetchall()
+            return Lab(workflow_version_id=row["id"], incidents=[Incident(**c) for c in cases])
+
+    @router.get("/incidents/{case_id}")
+    def incident(case_id: CaseID) -> Incident:
+        with connect(config) as conn:
+            row = conn.execute("""
+                SELECT incident_id,title,observed_at FROM incidents i
+                JOIN organizations o ON o.id=i.tenant_id
+                WHERE o.name='Aurora' AND i.incident_id=%s
+            """, (case_id,)).fetchone()
+            if not row:
+                raise HTTPException(404)
+            return Incident(**row)
+
+    @router.post("/runs", status_code=202)
+    def start(body: Start, response: Response,
+              idempotency_key: Annotated[str, Header(min_length=1, max_length=128)]) -> Run:
+        canonical = json.dumps(body.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))
+        digest = hashlib.sha256(canonical.encode()).hexdigest()
+        with connect(config) as conn:
+            target = conn.execute("""
+                SELECT o.id FROM organizations o
+                JOIN workflow_versions w ON w.tenant_id=o.id
+                JOIN incidents i ON i.tenant_id=o.id
+                WHERE o.name='Aurora' AND w.id=%s AND i.incident_id=%s
+            """, (body.workflow_version_id, body.incident_id)).fetchone()
+            if not target:
+                raise HTTPException(404)
+            org = target["id"]
+            created = conn.execute("""
+                INSERT INTO runs (tenant_id, workflow_version_id, incident_id, strategy, key, body_hash)
+                VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT (tenant_id,key) DO NOTHING RETURNING id
+            """, (org, body.workflow_version_id, body.incident_id, body.strategy,
+                  idempotency_key, digest)).fetchone()
+            if created:
+                conn.execute("""
+                    INSERT INTO events (tenant_id, run_id, sequence, kind) VALUES (%s,%s,1,'queued')
+                """, (org, created["id"]))
+            row = conn.execute("""
+                SELECT id,workflow_version_id,incident_id,strategy,state,version,created_at,body_hash
+                FROM runs WHERE tenant_id=%s AND key=%s
+            """, (org, idempotency_key)).fetchone()
+            if not row or row.pop("body_hash") != digest:
+                raise HTTPException(409)
+            result = Run(**row)
+            response.headers["Location"] = f"/api/v1/runs/{result.id}"
+            return result
+
+    @router.get("/runs/{run_id}")
+    def snapshot(run_id: UUID) -> Run:
+        with connect(config) as conn:
+            row = conn.execute("""
+                SELECT r.id,workflow_version_id,incident_id,strategy,state,version,created_at
+                FROM runs r JOIN organizations o ON o.id=r.tenant_id
+                WHERE o.name='Aurora' AND r.id=%s
+            """, (run_id,)).fetchone()
+            if not row:
+                raise HTTPException(404)
+            return Run(**row)
+
+    return router

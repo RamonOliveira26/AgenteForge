@@ -5,6 +5,7 @@ from fastapi import FastAPI, Response
 from pydantic import BaseModel
 
 from apps.api.contracts import install_contracts
+from apps.api.lab import lab_routes
 from packages.core.runtime import VERSION, Settings, log, ready
 
 
@@ -30,6 +31,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="AgentForge", version=VERSION, lifespan=lifespan)
     app.state.config = config
     install_contracts(app)
+    if config.profile == "lab" and config.local_demo:
+        app.include_router(lab_routes(config))
 
     @app.get("/healthz")
     def health() -> Health:

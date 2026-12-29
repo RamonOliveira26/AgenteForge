@@ -1,0 +1,84 @@
+[
+  {
+    "incident_id": "INC-001",
+    "title": "Atraso na fila de pedidos",
+    "observed_at": "2026-04-01T08:00:00Z",
+    "seed": 17,
+    "sources": [
+      {
+        "id": "deploy-17",
+        "time": "2026-04-01T08:00:00Z",
+        "kind": "schema_changed",
+        "value": "order.v2"
+      },
+      {
+        "id": "metric-07",
+        "time": "2026-04-01T08:01:00Z",
+        "kind": "cpu_spike",
+        "value": 93
+      },
+      {
+        "id": "log-042",
+        "time": "2026-04-01T08:03:00Z",
+        "kind": "consumer_rejected",
+        "value": "order.v2"
+      },
+      {
+        "id": "metric-09",
+        "time": "2026-04-01T08:09:00Z",
+        "kind": "queue_depth",
+        "value": [
+          12,
+          96,
+          245,
+          512
+        ]
+      }
+    ]
+  },
+  {
+    "incident_id": "INC-002",
+    "title": "Oscilação de CPU",
+    "observed_at": "2026-04-02T08:00:00Z",
+    "seed": 17,
+    "sources": [
+      {
+        "id": "metric-11",
+        "time": "2026-04-02T08:00:00Z",
+        "kind": "cpu_spike",
+        "value": 87
+      },
+      {
+        "id": "metric-12",
+        "time": "2026-04-02T08:05:00Z",
+        "kind": "queue_depth",
+        "value": [
+          10,
+          12,
+          8,
+          11
+        ]
+      }
+    ]
+  },
+  {
+    "incident_id": "INC-003",
+    "title": "Indisponibilidade do destino",
+    "observed_at": "2026-04-03T08:00:00Z",
+    "seed": 17,
+    "sources": [
+      {
+        "id": "log-071",
+        "time": "2026-04-03T08:00:00Z",
+        "kind": "sink_unavailable",
+        "value": 503
+      },
+      {
+        "id": "log-072",
+        "time": "2026-04-03T08:04:00Z",
+        "kind": "sink_recovered",
+        "value": 200
+      }
+    ]
+  }
+]
