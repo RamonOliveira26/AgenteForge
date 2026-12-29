@@ -9,7 +9,7 @@ from apps.api.contracts import CaseID, Contract, Event, Events, Incident, Page, 
 from apps.api.permissions import authorize
 from packages.core.investigation import Report
 from packages.core.runtime import Settings
-from packages.storage.lab import connect
+from packages.storage.scope import local_scope
 
 
 class Start(Contract):
@@ -28,7 +28,7 @@ def lab_routes(config: Settings) -> APIRouter:
 
     @router.get("/lab")
     def discovery(request: Request) -> Lab:
-        with connect(config) as conn:
+        with local_scope(config) as conn:
             authorize(conn, config, request, "read")
             row = conn.execute("""
                 SELECT w.id, w.tenant_id FROM workflow_versions w
@@ -45,7 +45,7 @@ def lab_routes(config: Settings) -> APIRouter:
 
     @router.get("/incidents/{case_id}")
     def incident(request: Request, case_id: CaseID) -> Incident:
-        with connect(config) as conn:
+        with local_scope(config) as conn:
             authorize(conn, config, request, "read")
             row = conn.execute("""
                 SELECT incident_id,title,observed_at FROM incidents i
@@ -61,7 +61,7 @@ def lab_routes(config: Settings) -> APIRouter:
               idempotency_key: Annotated[str, Header(min_length=1, max_length=128)]) -> Run:
         canonical = json.dumps(body.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))
         digest = hashlib.sha256(canonical.encode()).hexdigest()
-        with connect(config) as conn:
+        with local_scope(config) as conn:
             actor = authorize(conn, config, request, "execute")
             target = conn.execute("""
                 SELECT o.id FROM organizations o
@@ -93,7 +93,7 @@ def lab_routes(config: Settings) -> APIRouter:
 
     @router.get("/runs/{run_id}")
     def snapshot(request: Request, run_id: UUID) -> Run:
-        with connect(config) as conn:
+        with local_scope(config) as conn:
             authorize(conn, config, request, "read")
             row = conn.execute("""
                 SELECT r.id,workflow_version_id,incident_id,strategy,state,version,created_at
@@ -107,7 +107,7 @@ def lab_routes(config: Settings) -> APIRouter:
     @router.get("/runs/{run_id}/events")
     def history(request: Request, run_id: UUID, page: Annotated[Page, Query()]) -> Events:
         snapshot(request, run_id)
-        with connect(config) as conn:
+        with local_scope(config) as conn:
             authorize(conn, config, request, "read")
             rows = conn.execute("""
                 SELECT run_id,sequence,kind,occurred_at FROM events e
@@ -118,7 +118,7 @@ def lab_routes(config: Settings) -> APIRouter:
 
     @router.get("/runs/{run_id}/report")
     def report(request: Request, run_id: UUID) -> Report:
-        with connect(config) as conn:
+        with local_scope(config) as conn:
             authorize(conn, config, request, "read")
             row = conn.execute("""
                 SELECT payload FROM events e JOIN organizations o ON o.id=e.tenant_id

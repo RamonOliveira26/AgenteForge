@@ -86,6 +86,17 @@ assert tick(Settings())
             """)
             assert outcome == "cancelled|permission_revoked"
             print("Immediate read denial and worker revocation passed")
+            run("exec", "-T", "db", "psql", "-U", "forge", "-v", "ON_ERROR_STOP=1", "-c", """
+                INSERT INTO incidents(tenant_id,incident_id,title,observed_at,seed,sources)
+                SELECT id,'INC-001','Boreal only',now(),17,'[]' FROM organizations
+                    WHERE name='Boreal';
+                GRANT INSERT,UPDATE,DELETE ON incidents TO forge_app;
+            """)
+            ids = run("exec", "-T", "db", "psql", "-U", "forge", "-Atc",
+                      "SELECT id FROM organizations ORDER BY name").splitlines()
+            assert len(ids) == 2
+            test = Path("tests/integration/row_security.py").read_text(encoding="utf8")
+            print(run("exec", "-T", "api", "python", "-c", test, *ids))
         finally:
             run("down", "--volumes")
 

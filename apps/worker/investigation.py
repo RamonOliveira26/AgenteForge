@@ -5,11 +5,11 @@ from psycopg.types.json import Jsonb
 from packages.core.investigation import Investigator, Rules, Source
 from packages.core.policy import allowed
 from packages.core.runtime import Settings, ready
-from packages.storage.lab import connect
+from packages.storage.scope import local_scope
 
 
 def consume(config: Settings, provider: Investigator) -> bool:
-    with connect(config) as conn:
+    with local_scope(config) as conn:
         run = conn.execute("""
             SELECT r.id, r.tenant_id, r.requested_by, i.sources FROM runs r
             JOIN incidents i USING (tenant_id, incident_id)
