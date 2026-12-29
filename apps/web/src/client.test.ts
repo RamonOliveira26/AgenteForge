@@ -11,9 +11,18 @@ test('version from response', async () => {
 
 test('request has a deadline', async () => {
   vi.stubGlobal('location', {origin:'http://localhost'})
+  const ctrl = new AbortController()
+  const deadline = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(ctrl.signal)
   vi.stubGlobal('fetch', (req: Request) => new Promise((_, reject) => {
-    req.signal.addEventListener('abort', () => reject(req.signal.reason))
+    req.signal.throwIfAborted()
+    req.signal.addEventListener('abort', () => reject(req.signal.reason), {once:true})
+    ctrl.abort(new DOMException('deadline', 'TimeoutError'))
   }))
-  const {readVersion} = await import('./client')
-  await expect(readVersion(50)).rejects.toMatchObject({name:'TimeoutError'})
+  try {
+    const {readVersion} = await import('./client')
+    await expect(readVersion(50)).rejects.toMatchObject({name:'TimeoutError'})
+    expect(deadline).toHaveBeenCalledWith(50)
+  } finally {
+    deadline.mockRestore()
+  }
 })

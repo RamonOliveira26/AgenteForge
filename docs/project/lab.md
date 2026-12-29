@@ -6,7 +6,7 @@ Use a local Docker context from the repository root. Keep lab settings off serve
 
 | GNU Make | PowerShell no Windows / Windows PowerShell |
 |---|---|
-| make setup | py -3.12 scripts/lab.py setup |
+| make setup | py -3.12 scripts/quality.py setup |
 | make up | py -3.12 scripts/lab.py up |
 | make logs | py -3.12 scripts/lab.py logs |
 | make down | py -3.12 scripts/lab.py down |

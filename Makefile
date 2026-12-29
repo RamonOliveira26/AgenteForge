@@ -1,8 +1,10 @@
 PYTHON ?= python3
-.PHONY: setup up down logs doctor
+STEP ?= 010
+PHASE ?= 1
+.PHONY: setup up down logs doctor check verify demo smoke
 
 setup:
-	$(PYTHON) scripts/lab.py setup
+	$(PYTHON) scripts/quality.py setup
 
 up: setup
 	$(PYTHON) scripts/lab.py up
@@ -12,3 +14,15 @@ down logs:
 
 doctor:
 	$(PYTHON) scripts/af doctor
+
+check:
+	$(PYTHON) scripts/quality.py check $(STEP)
+
+verify:
+	$(PYTHON) scripts/quality.py verify $(PHASE)
+
+demo: up
+	$(PYTHON) scripts/quality.py smoke
+
+smoke:
+	$(PYTHON) scripts/quality.py smoke
