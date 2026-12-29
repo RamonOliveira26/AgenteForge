@@ -11,6 +11,6 @@ test('real API, outage and retry', async ({ page, request }) => {
   await expect(page.getByRole('status')).toHaveText('Não foi possível acessar a API.')
   await page.getByRole('button',{name:'Tentar novamente'}).click()
   await expect(page.getByRole('status')).toHaveText('Conectada')
-  await page.getByRole('combobox').selectOption('en')
+  await page.getByRole('combobox',{name:'Idioma'}).selectOption('en')
   await expect(page.getByRole('status')).toHaveText('Connected')
 })

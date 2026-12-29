@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from threading import Event
 from types import FrameType
 
+from apps.worker.investigation import tick as investigate
 from packages.core.runtime import Settings, log, ready
 
 
@@ -42,7 +43,7 @@ def main() -> int:
         return 0 if ready(worker.config) else 1
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, worker.shutdown)
-    worker.run()
+    worker.run(investigate)
     return 0
 
 

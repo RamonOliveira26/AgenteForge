@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { readVersion } from './client'
 import './style.css'
+import { Investigation } from './Investigation'
 
 const labels = {
   'pt-BR': {
@@ -57,6 +58,7 @@ function App() {
           {state === 'error' ? t.retry : t.refresh}
         </button>
       </section>
+      <Investigation locale={locale} />
     </main>
   </>
 }

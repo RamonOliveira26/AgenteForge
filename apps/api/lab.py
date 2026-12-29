@@ -3,9 +3,10 @@ import json
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Header, HTTPException, Response
+from fastapi import APIRouter, Header, HTTPException, Query, Response
 
-from apps.api.contracts import CaseID, Contract, Incident, Run
+from apps.api.contracts import CaseID, Contract, Event, Events, Incident, Page, Run
+from packages.core.investigation import Report
 from packages.core.runtime import Settings
 from packages.storage.lab import connect
 
@@ -97,5 +98,27 @@ def lab_routes(config: Settings) -> APIRouter:
             if not row:
                 raise HTTPException(404)
             return Run(**row)
+
+    @router.get("/runs/{run_id}/events")
+    def history(run_id: UUID, page: Annotated[Page, Query()]) -> Events:
+        snapshot(run_id)
+        with connect(config) as conn:
+            rows = conn.execute("""
+                SELECT run_id,sequence,kind,occurred_at FROM events e
+                JOIN organizations o ON o.id=e.tenant_id
+                WHERE o.name='Aurora' AND run_id=%s AND sequence>%s ORDER BY sequence LIMIT %s
+            """, (run_id, page.after(), page.limit + 1)).fetchall()
+            return Events.window([Event(**row) for row in rows], page)
+
+    @router.get("/runs/{run_id}/report")
+    def report(run_id: UUID) -> Report:
+        with connect(config) as conn:
+            row = conn.execute("""
+                SELECT payload FROM events e JOIN organizations o ON o.id=e.tenant_id
+                WHERE o.name='Aurora' AND run_id=%s AND kind='report'
+            """, (run_id,)).fetchone()
+            if not row:
+                raise HTTPException(404)
+            return Report.model_validate(row["payload"])
 
     return router
