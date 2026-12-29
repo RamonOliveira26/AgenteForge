@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Response
 from pydantic import BaseModel
 
+from apps.api.contracts import install_contracts
 from packages.core.runtime import VERSION, Settings, log, ready
 
 
@@ -28,6 +29,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     config = settings or Settings()
     app = FastAPI(title="AgentForge", version=VERSION, lifespan=lifespan)
     app.state.config = config
+    install_contracts(app)
 
     @app.get("/healthz")
     def health() -> Health:
