@@ -18,12 +18,12 @@ class Architecture(unittest.TestCase):
                 self.assertTrue((ADR.parent / link).is_file())
 
     def test_lifecycle(self) -> None:
-        diagrams = re.findall(r"~~~mermaid\n(.*?)~~~", BODY.replace(chr(96), "~"), re.S)
+        diagrams = re.findall(r"~~~mermaid\n(.*?)~~~", BODY.replace(chr(96), "~"), re.DOTALL)
         self.assertEqual(len(diagrams), 3)
         edges = re.findall(r"(\S+) --> (\S+)", diagrams[-1])
         terminal = {"succeeded", "failed", "cancelled", "expired"}
         active = {"queued", "running", "waiting_approval", "retry_wait"}
-        self.assertEqual(set(a for a, b in edges if b == "[*]"), terminal)
+        self.assertEqual({a for a, b in edges if b == "[*]"}, terminal)
         self.assertEqual({b for a, b in edges if a == "[*]"}, {"queued"})
         self.assertEqual({a for a, b in edges if b != "[*]"}, active | {"[*]"})
         self.assertEqual({b for a, b in edges}, terminal | active | {"[*]"})

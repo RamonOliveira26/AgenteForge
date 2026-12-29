@@ -33,7 +33,7 @@ def git(*args: str) -> str:
 def read(path: Path) -> Data:
     result = json.loads(path.read_text(encoding="utf8"))
     if not isinstance(result, dict):
-        raise ValueError("invalid ledger")
+        raise TypeError("invalid ledger")
     return result
 
 
@@ -149,7 +149,7 @@ def available(*command: str) -> bool:
     if not executable:
         return False
     try:
-        return subprocess.run([executable, *command[1:]], timeout=12, stdout=subprocess.DEVNULL,
+        return subprocess.run([executable, *command[1:]], check=False, timeout=12, stdout=subprocess.DEVNULL,
                               stderr=subprocess.DEVNULL).returncode == 0
     except (OSError, subprocess.TimeoutExpired):
         return False
@@ -191,5 +191,5 @@ def main() -> None:
                           "pending": result["pending"]}))
         if impl["conflicts"] or impl["duplicate_steps"]:
             sys.exit(1)
-    except (ValueError, OSError, subprocess.CalledProcessError):
+    except (ValueError, TypeError, OSError, subprocess.CalledProcessError):
         sys.exit("Cannot read or update ledger. Check lock, history and private receipts.")

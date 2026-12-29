@@ -1,0 +1,33 @@
+[project]
+name = "agentforge"
+version = "1.0.0.dev0"
+requires-python = ">=3.12,<3.13"
+dependencies = ["agentforge-api", "agentforge-worker", "agentforge-core"]
+
+[tool.uv.workspace]
+members = ["apps/api", "apps/worker", "packages/core"]
+
+[tool.uv.sources]
+agentforge-api = { workspace = true }
+agentforge-worker = { workspace = true }
+agentforge-core = { workspace = true }
+
+[dependency-groups]
+dev = ["pytest>=8", "pytest-cov", "httpx", "ruff", "mypy"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "scripts"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+explicit_package_bases = true
+mypy_path = [".", "scripts"]
+files = ["apps", "packages", "scripts", "tests"]
+exclude = ["node_modules", ".venv"]

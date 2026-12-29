@@ -60,7 +60,7 @@ class LedgerTest(unittest.TestCase):
     def test_concurrent(self) -> None:
         command = [sys.executable, str(Path(t.__file__).with_name("af")), "status"]
         with t.lock():
-            second = subprocess.run(command, capture_output=True)
+            second = subprocess.run(command, check=False, capture_output=True)
             self.assertIn(b"lock", second.stderr)
             self.assertNotEqual(second.returncode, 0)
-        self.assertEqual(subprocess.run(command, capture_output=True).returncode, 0)
+        self.assertEqual(subprocess.run(command, check=False, capture_output=True).returncode, 0)
