@@ -33,7 +33,7 @@ def lab_routes(config: Settings) -> APIRouter:
             row = conn.execute("""
                 SELECT w.id, w.tenant_id FROM workflow_versions w
                 JOIN organizations o ON o.id=w.tenant_id
-                WHERE o.name='Aurora' AND w.name='lab' AND w.revision=1
+                WHERE w.name='lab' AND w.revision=1
             """).fetchone()
             if row is None:
                 raise HTTPException(503)
@@ -50,7 +50,7 @@ def lab_routes(config: Settings) -> APIRouter:
             row = conn.execute("""
                 SELECT incident_id,title,observed_at FROM incidents i
                 JOIN organizations o ON o.id=i.tenant_id
-                WHERE o.name='Aurora' AND i.incident_id=%s
+                WHERE i.incident_id=%s
             """, (case_id,)).fetchone()
             if not row:
                 raise HTTPException(404)
@@ -67,7 +67,7 @@ def lab_routes(config: Settings) -> APIRouter:
                 SELECT o.id FROM organizations o
                 JOIN workflow_versions w ON w.tenant_id=o.id
                 JOIN incidents i ON i.tenant_id=o.id
-                WHERE o.name='Aurora' AND w.id=%s AND i.incident_id=%s
+                WHERE w.id=%s AND i.incident_id=%s
             """, (body.workflow_version_id, body.incident_id)).fetchone()
             if not target:
                 raise HTTPException(404)
@@ -98,7 +98,7 @@ def lab_routes(config: Settings) -> APIRouter:
             row = conn.execute("""
                 SELECT r.id,workflow_version_id,incident_id,strategy,state,version,created_at
                 FROM runs r JOIN organizations o ON o.id=r.tenant_id
-                WHERE o.name='Aurora' AND r.id=%s
+                WHERE r.id=%s
             """, (run_id,)).fetchone()
             if not row:
                 raise HTTPException(404)
@@ -112,7 +112,7 @@ def lab_routes(config: Settings) -> APIRouter:
             rows = conn.execute("""
                 SELECT run_id,sequence,kind,occurred_at FROM events e
                 JOIN organizations o ON o.id=e.tenant_id
-                WHERE o.name='Aurora' AND run_id=%s AND sequence>%s ORDER BY sequence LIMIT %s
+                WHERE run_id=%s AND sequence>%s ORDER BY sequence LIMIT %s
             """, (run_id, page.after(), page.limit + 1)).fetchall()
             return Events.window([Event(**row) for row in rows], page)
 
@@ -122,7 +122,7 @@ def lab_routes(config: Settings) -> APIRouter:
             authorize(conn, config, request, "read")
             row = conn.execute("""
                 SELECT payload FROM events e JOIN organizations o ON o.id=e.tenant_id
-                WHERE o.name='Aurora' AND run_id=%s AND kind='report'
+                WHERE run_id=%s AND kind='report'
             """, (run_id,)).fetchone()
             if not row:
                 raise HTTPException(404)

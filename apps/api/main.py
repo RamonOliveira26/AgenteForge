@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from apps.api.auth import current, routes
 from apps.api.contracts import install_contracts
 from apps.api.lab import lab_routes
+from apps.api.members import LabDelivery, members
 from packages.core.runtime import VERSION, Settings, log, ready
 
 
@@ -35,6 +36,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     if config.profile == "lab" and config.local_demo:
         if config.lab_oidc:
             app.include_router(routes(config))
+            app.include_router(members(config, LabDelivery()))
 
             def signed_in(request: Request) -> None:
                 if not current(config, request).authenticated:

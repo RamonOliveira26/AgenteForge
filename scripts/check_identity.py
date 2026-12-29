@@ -53,7 +53,7 @@ from packages.storage.lab import connect
 from urllib.request import urlopen, Request
 import json
 with connect(Settings()) as db:
-    db.execute("INSERT INTO web_sessions VALUES(%s,%s,'expired',now()-interval '1 second')",
+    db.execute("INSERT INTO web_sessions(id,issuer,subject,expires_at) VALUES(%s,%s,'expired',now()-interval '1 second')",
                (digest('expired-fixture'),ISSUER))
 request = Request('http://localhost:8100/api/v1/auth/me',headers={'Cookie':'af_session=expired-fixture'})
 assert not json.load(urlopen(request))['authenticated']
