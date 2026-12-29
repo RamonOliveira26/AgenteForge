@@ -14,7 +14,7 @@ def main() -> None:
     with TemporaryDirectory() as folder:
         path = Path(folder) / "lab.env"
         setup(path)
-        env = {k: v for k, v in os.environ.items() if k not in {"DB_PASSWORD", "QUEUE_PASSWORD"}}
+        env = {k: v for k, v in os.environ.items() if k not in {"DB_PASSWORD", "QUEUE_PASSWORD", "APP_PASSWORD"}}
         env.update(LAB_API_PORT="0")
 
         def run(*args: str) -> str:
@@ -25,9 +25,8 @@ def main() -> None:
 
         try:
             run("build", "api")
-            run("up", "-d", "--wait", "api")
-            run("exec", "-T", "api", "alembic", "upgrade", "head")
-            run("exec", "-T", "api", "python", "-m", "packages.storage.lab")
+            run("up", "-d", "--wait", "db", "queue")
+            run("run", "--rm", "migrate")
             run("up", "-d", "--wait")
             env["AF_LAB_API"] = "http://" + run("port", "api", "8100")
             subprocess.run([shutil.which("node") or "node",

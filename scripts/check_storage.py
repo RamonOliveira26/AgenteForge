@@ -16,7 +16,7 @@ def main() -> None:
     with TemporaryDirectory() as folder:
         path = Path(folder) / "lab.env"
         setup(path)
-        env = {k: v for k, v in os.environ.items() if k not in {"DB_PASSWORD", "QUEUE_PASSWORD"}}
+        env = {k: v for k, v in os.environ.items() if k not in {"DB_PASSWORD", "QUEUE_PASSWORD", "APP_PASSWORD"}}
         env.update(LAB_API_PORT="0")
 
         def run(*args: str) -> str:
@@ -31,14 +31,14 @@ def main() -> None:
 
         try:
             run("build", "api")
-            run("up", "-d", "--wait", "api")
-            run("exec", "-T", "api", "alembic", "upgrade", "head")
+            run("up", "-d", "--wait", "db", "queue")
             for _ in range(2):
-                run("exec", "-T", "api", "python", "-m", "packages.storage.lab")
+                run("run", "--rm", "migrate")
+            run("up", "-d", "--wait", "api")
             counts = run("exec", "-T", "db", "psql", "-U", "forge", "-Atc",
                          "SELECT (SELECT count(*) FROM organizations), "
                          "(SELECT count(*) FROM workflow_versions), (SELECT count(*) FROM incidents)")
-            assert counts == "1|1|3"
+            assert counts == "2|1|3"
             base = "http://" + run("port", "api", "8100")
             discovery = get("/api/v1/lab")
             assert len(discovery["incidents"]) == 3

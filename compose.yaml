@@ -11,7 +11,7 @@ x-service: &service
   environment:
     AF_PROFILE: lab
     AF_LOCAL_DEMO: "true"
-    AF_DATABASE_URL: postgresql://forge:${DB_PASSWORD:?run setup}@db/forge
+    AF_DATABASE_URL: postgresql://forge_app:${APP_PASSWORD:?run setup}@db/forge
     AF_REDIS_URL: redis://:${QUEUE_PASSWORD:?run setup}@queue:6379/0
   depends_on:
     db:
@@ -44,6 +44,15 @@ services:
       interval: 3s
       timeout: 3s
       retries: 20
+  migrate:
+    <<: *service
+    profiles: [maintenance]
+    environment:
+      AF_PROFILE: lab
+      AF_LOCAL_DEMO: "true"
+      AF_DATABASE_URL: postgresql://forge:${DB_PASSWORD:?run setup}@db/forge
+      AF_RUNTIME_PASSWORD: ${APP_PASSWORD:?run setup}
+    command: [python, -m, packages.storage.bootstrap]
   api:
     <<: *service
     networks: [lab, edge]

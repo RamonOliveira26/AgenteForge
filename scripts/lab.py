@@ -14,18 +14,21 @@ def setup(path: Path = ENV) -> None:
         with path.open("x", encoding="ascii") as f:
             if os.name == "posix":
                 path.chmod(0o600)
-            for key in ("DB_PASSWORD", "QUEUE_PASSWORD"):
+            for key in ("DB_PASSWORD", "QUEUE_PASSWORD", "APP_PASSWORD"):
                 f.write(f"{key}={secrets.token_hex(32)}\n")
     except FileExistsError:
         if not path.is_file():
             raise
+        if not any(line.startswith("APP_PASSWORD=") for line in path.read_text().splitlines()):
+            with path.open("a", encoding="ascii") as f:
+                f.write(f"\nAPP_PASSWORD={secrets.token_hex(32)}\n")
 
 
 def compose(*args: str) -> None:
     if os.getenv("AF_PROFILE", "lab") != "lab":
         raise SystemExit("Lab profile required")
     env = {k: v for k, v in os.environ.items() if k not in
-           {"DB_PASSWORD", "QUEUE_PASSWORD", "COMPOSE_FILE", "COMPOSE_PROJECT_NAME"}}
+           {"DB_PASSWORD", "QUEUE_PASSWORD", "APP_PASSWORD", "COMPOSE_FILE", "COMPOSE_PROJECT_NAME"}}
     subprocess.run(["docker", "compose", "--env-file", str(ENV), "-f", "compose.yaml",
                     "-p", "agentforge-lab", *args], env=env, check=True)
 
@@ -39,10 +42,11 @@ def main() -> None:
     if args.action == "setup":
         setup()
     else:
-        compose(*actions[args.action])
         if args.action == "up":
-            compose("exec", "-T", "api", "alembic", "upgrade", "head")
-            compose("exec", "-T", "api", "python", "-m", "packages.storage.lab")
+            compose("build", "api")
+            compose("up", "-d", "--wait", "db", "queue")
+            compose("run", "--rm", "migrate")
+        compose(*actions[args.action])
 
 
 if __name__ == "__main__":
