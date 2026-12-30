@@ -49,10 +49,10 @@ def main() -> None:
                 digest = hashlib.sha256(handles[name].encode()).hexdigest()
                 sql(f"INSERT INTO web_sessions (id,issuer,subject) VALUES ('{digest}','{issuer}','{subject}')")
 
-            def call(who: str, method: str, route: str, body: object = None) -> tuple[int, str]:
+            def call(who: str, method: str, route: str, body: object = None, key: str = "") -> tuple[int, str]:
                 request = Request(base+route, data=json.dumps(body).encode() if body else None,
                                   headers={"Content-Type":"application/json","Origin":"http://127.0.0.1:5173",
-                                           "Cookie":"af_session="+handles[who]}, method=method)
+                                           "Idempotency-Key":key or str(uuid4()),"Cookie":"af_session="+handles[who]}, method=method)
                 try:
                     with urlopen(request,timeout=20) as response:
                         return response.status,response.read().decode()
@@ -60,7 +60,10 @@ def main() -> None:
                     return exc.code,exc.read().decode()
 
             def issue(subject: str) -> str:
-                status, result = call("admin","POST","/invitations",{"subject":subject,"roles":["Viewer"]})
+                payload = {"subject":subject,"roles":["Viewer"]}
+                key = str(uuid4())
+                status, result = call("admin","POST","/invitations",payload,key)
+                assert call("admin","POST","/invitations",payload,key) == (status,result)
                 assert status == 201, status
                 return str(json.loads(result)["local_token"])
 

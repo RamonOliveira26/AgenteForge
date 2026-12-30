@@ -42,6 +42,13 @@ with engine.begin() as conn:
     conn.execute(scope, {"id": str(b)})
     assert conn.execute(read).scalar_one() == "Boreal only"
     assert not conn.execute(text("SELECT * FROM runs")).all()
+    assert not conn.execute(text("SELECT * FROM mutations")).all()
+    conn.execute(text("""
+        INSERT INTO mutations(tenant_id,actor,operation,key_hash,body_hash)
+        SELECT tenant_id,user_id,'run',encode(sha256(convert_to('abc','UTF8')),'hex'),'fixture'
+        FROM memberships LIMIT 1
+    """))
+    assert conn.execute(text("SELECT count(*) FROM mutations")).scalar_one() == 1
     assert not conn.execute(text("SELECT * FROM events")).all()
 with engine.begin() as conn:
     assert not conn.execute(read).all()

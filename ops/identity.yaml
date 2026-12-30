@@ -5,6 +5,7 @@ services:
   api:
     environment:
       AF_LAB_OIDC: "true"
+      AF_INVITE_SECRET: ${INVITE_SECRET:?run setup}
   identity:
     image: quay.io/keycloak/keycloak:26.5.6@sha256:8d44614c74798322c4e07fbe0ecb15cfbb5879d69b484628555f58ade06f0d8c
     command: ["start-dev", "--import-realm"]

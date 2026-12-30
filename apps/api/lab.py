@@ -1,11 +1,10 @@
-import hashlib
-import json
 from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Header, HTTPException, Query, Request, Response
 
 from apps.api.contracts import CaseID, Contract, Event, Events, Incident, Page, Run
+from apps.api.mutations import claim
 from apps.api.permissions import authorize
 from packages.core.investigation import Report
 from packages.core.runtime import Settings
@@ -59,10 +58,15 @@ def lab_routes(config: Settings) -> APIRouter:
     @router.post("/runs", status_code=202)
     def start(request: Request, body: Start, response: Response,
               idempotency_key: Annotated[str, Header(min_length=1, max_length=128)]) -> Run:
-        canonical = json.dumps(body.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))
-        digest = hashlib.sha256(canonical.encode()).hexdigest()
         with local_scope(config) as conn:
             actor = authorize(conn, config, request, "execute")
+            reservation = claim(conn, actor, "run", idempotency_key, body)
+            if reservation.cached:
+                saved = Run.model_validate(reservation.cached)
+                response.headers["Location"] = f"/api/v1/runs/{saved.id}"
+                return saved
+            idempotency_key = str(reservation.id)
+            digest = reservation.digest
             target = conn.execute("""
                 SELECT o.id FROM organizations o
                 JOIN workflow_versions w ON w.tenant_id=o.id
@@ -88,6 +92,7 @@ def lab_routes(config: Settings) -> APIRouter:
             if not row or row.pop("body_hash") != digest:
                 raise HTTPException(409)
             result = Run(**row)
+            reservation.finish(conn, result.model_dump(mode='json'))
             response.headers["Location"] = f"/api/v1/runs/{result.id}"
             return result
 

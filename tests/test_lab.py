@@ -11,7 +11,7 @@ def test_setup(tmp_path: Path) -> None:
     setup(path)
     assert path.read_text() == original
     values = dict(line.split("=") for line in original.splitlines())
-    assert len(set(values.values())) == 3
+    assert len(set(values.values())) == 4
     assert all(len(value) == 64 for value in values.values())
 
 

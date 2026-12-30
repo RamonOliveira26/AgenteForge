@@ -1,14 +1,16 @@
 """Session-bound membership changes. Invitation delivery stays in the lab."""
-import secrets
+import hmac
+import os
 from typing import Literal, Protocol
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, Header, HTTPException, Request, Response
 from psycopg import IntegrityError
 from pydantic import Field
 
 from apps.api.auth import ISSUER, ORIGIN, digest
 from apps.api.contracts import Contract
+from apps.api.mutations import claim
 from apps.api.permissions import authorize
 from packages.core.runtime import Settings
 from packages.storage.lab import connect
@@ -74,11 +76,17 @@ def members(config: Settings, delivery: Delivery) -> APIRouter:
         return Response(status_code=204)
 
     @router.post("/invitations", status_code=201)
-    def invite(request: Request, body: Invitation, response: Response) -> dict[str, str]:
+    def invite(request: Request, body: Invitation, response: Response,
+               idempotency_key: str = Header(min_length=1,max_length=128)) -> dict[str, str]:
         handle(request)
-        token = secrets.token_urlsafe(48)
+        response.headers["Cache-Control"] = "no-store"
         with local_scope(config) as conn:
             actor = authorize(conn, config, request, "manage")
+            reservation = claim(conn, actor, "invitation", idempotency_key, body)
+            token = hmac.digest(bytes.fromhex(os.environ["AF_INVITE_SECRET"]),
+                                reservation.id.bytes, "sha256").hex()
+            if reservation.cached:
+                return {"id": str(reservation.cached["id"]), "local_token": token}
             if conn.execute("SELECT 1 FROM users WHERE id=%s AND subject=%s",
                             (actor.user_id,str(body.subject))).fetchone():
                 raise HTTPException(403)
@@ -92,7 +100,7 @@ def members(config: Settings, delivery: Delivery) -> APIRouter:
             conn.execute("""
                 INSERT INTO member_changes(tenant_id,actor,target,action) VALUES (%s,%s,%s,'invited')
             """, (actor.tenant_id,actor.user_id,row["id"]))
-        response.headers["Cache-Control"] = "no-store"
+            reservation.finish(conn, {"id": str(row["id"])})
         return delivery.deliver(row["id"],token)
 
     @router.post("/invitations/redeem")

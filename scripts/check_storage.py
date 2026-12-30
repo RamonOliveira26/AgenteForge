@@ -3,6 +3,7 @@ import json
 import os
 import secrets
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
@@ -54,14 +55,32 @@ def main() -> None:
                        "workflow_version_id": discovery["workflow_version_id"]}
             request = Request(base + "/api/v1/runs", data=json.dumps(payload).encode(),
                               headers={"Content-Type": "application/json", "Idempotency-Key": "abc"})
-            with urlopen(request, timeout=10) as response:
-                assert response.status == 202
-                location = response.headers["Location"]
-                snapshot = json.load(response)
+            def admit(_: int) -> tuple[str,dict[str,Any]]:
+                req = Request(request.full_url, data=request.data,headers=dict(request.headers))
+                with urlopen(req, timeout=90) as response:
+                    assert response.status == 202
+                    return response.headers["Location"], json.load(response)
+
+            with ThreadPoolExecutor(max_workers=20) as pool:
+                results = list(pool.map(admit,range(20)))
+            location, snapshot = results[0]
+            assert all(item == results[0] for item in results)
+            assert run("exec","-T","db","psql","-U","forge","-Atc","SELECT count(*) FROM runs") == "1"
+            other = Request(request.full_url,data=json.dumps({**payload,"strategy":"multi"}).encode(),
+                            headers=dict(request.headers))
+            try:
+                urlopen(other,timeout=20)
+            except HTTPError as exc:
+                assert exc.code == 409
+            else:
+                raise AssertionError("Mismatched reuse")
+            print("20 admissions, one run and conflict passed")
             assert location == "/api/v1/runs/" + snapshot["id"]
             run("restart", "api")
             run("up", "-d", "--wait", "api")
             base = "http://" + run("port", "api", "8100")
+            request = Request(base+"/api/v1/runs",data=request.data,headers=dict(request.headers))
+            assert admit(21) == results[0]
             assert get(location) == snapshot
             assert get("/api/v1/incidents/INC-001") == case
             print("Migration, double seed, admission and API restart passed")
