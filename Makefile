@@ -1,7 +1,7 @@
 PYTHON ?= python3
 STEP ?= 010
 PHASE ?= 1
-.PHONY: setup up down logs doctor check verify demo smoke
+.PHONY: setup up down logs doctor check verify demo smoke test-runtime
 
 setup:
 	$(PYTHON) scripts/quality.py setup
@@ -17,6 +17,9 @@ down logs:
 
 doctor:
 	$(PYTHON) scripts/af doctor
+
+test-runtime:
+	$(PYTHON) scripts/check_runtime.py
 
 check:
 	$(PYTHON) scripts/quality.py check $(STEP)
