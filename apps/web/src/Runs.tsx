@@ -27,6 +27,7 @@ export function Runs({locale,access}:ViewProps){
   const lock=useRef(false)
   const pending=useRef<{body:string;key:string}|null>(null)
   const [refresh,reload]=useState(0)
+  const [snapshot,changed]=useState('')
   useEffect(()=>{
     const hash=()=>inspect(location.hash.slice(1))
     window.addEventListener('hashchange',hash)
@@ -74,12 +75,12 @@ export function Runs({locale,access}:ViewProps){
         <button disabled={busy||!caseId} onClick={()=>void start('start')}>{pt?'Iniciar investigação':'Start investigation'}</button>
       </div>
     </article>}
-    {id&&<Trace key={id+refresh} id={id} access={access} locale={locale} action={start} busy={busy}/>}
-    <List key={'list'+refresh} locale={locale} access={access}/>
+    {id&&<Trace key={id+refresh} id={id} access={access} locale={locale} action={start} busy={busy} changed={changed}/>}
+    <List key={'list'+refresh+snapshot} locale={locale} access={access}/>
   </>
 }
 
-function Trace({locale,access,id,action,busy}:ViewProps&{id:string;action:(kind:'cancel'|'replay')=>Promise<void>;busy:boolean}){
+function Trace({locale,access,id,action,busy,changed}:ViewProps&{id:string;action:(kind:'cancel'|'replay')=>Promise<void>;busy:boolean;changed:(value:string)=>void}){
   const pt=locale==='pt-BR'
   const [events,publish]=useState<Schema['Event'][]>([])
   const [run,current]=useState<Schema['Run']>()
@@ -104,6 +105,7 @@ function Trace({locale,access,id,action,busy}:ViewProps&{id:string;action:(kind:
         const output=snapshot.state==='succeeded'?await result(client.GET('/api/v1/runs/{run_id}/report',request)):undefined
         if(latest!==version||abort.signal.aborted)return
         current(snapshot);detailsFor(info);display(output);publish(history.items);ledger(costs.items)
+        changed(snapshot.id+'-'+snapshot.version)
         fail(false);reconnect(false)
         if(terminal.includes(snapshot.state))stream?.close()
       }catch(e){

@@ -68,7 +68,10 @@ def resume_action(conn: Connection, config: Settings, run: dict[str, Any]) -> Re
             (run["tenant_id"], row["decided_by"]),
         ).fetchone()
         if (
-            not member
+            conn.execute("""
+                SELECT 1 FROM revoked_sources WHERE tenant_id=%s AND incident_id=%s AND source_id=ANY(%s)
+            """,(run["tenant_id"],run["incident_id"],row["report"]["citations"])).fetchone()
+            or not member
             or not allowed(
                 member["roles"],
                 "approve",

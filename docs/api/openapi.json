@@ -1587,6 +1587,13 @@
           "args": {
             "$ref": "#/components/schemas/Ticket"
           },
+          "citations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
           "digest": {
             "title": "Digest",
             "type": "string"
@@ -1619,9 +1626,18 @@
             "title": "Run Id",
             "type": "string"
           },
+          "server_time": {
+            "format": "date-time",
+            "title": "Server Time",
+            "type": "string"
+          },
           "status": {
             "title": "Status",
             "type": "string"
+          },
+          "unchanged": {
+            "title": "Unchanged",
+            "type": "boolean"
           },
           "version": {
             "title": "Version",
@@ -1644,7 +1660,10 @@
           "args",
           "status",
           "justification",
-          "expires_at"
+          "expires_at",
+          "server_time",
+          "citations",
+          "unchanged"
         ],
         "title": "Review",
         "type": "object"

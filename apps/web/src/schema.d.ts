@@ -1539,6 +1539,8 @@ export interface components {
         /** Review */
         Review: {
             args: components["schemas"]["Ticket"];
+            /** Citations */
+            citations: string[];
             /** Digest */
             digest: string;
             /**
@@ -1565,8 +1567,15 @@ export interface components {
              * Format: uuid
              */
             run_id: string;
+            /**
+             * Server Time
+             * Format: date-time
+             */
+            server_time: string;
             /** Status */
             status: string;
+            /** Unchanged */
+            unchanged: boolean;
             /** Version */
             version: number;
             /**

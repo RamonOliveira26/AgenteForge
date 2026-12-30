@@ -28,6 +28,9 @@ class Review(Contract):
     status: str
     justification: str
     expires_at: Timestamp
+    server_time: Timestamp
+    citations: list[str]
+    unchanged: bool
 
 
 class Decision(Contract):
@@ -81,13 +84,18 @@ def approvals(config: Settings) -> APIRouter:
             actor = authorize(conn, config, request, "read")
             rows = conn.execute("""
                 SELECT a.id,a.run_id,a.requester,a.workflow_version_id,a.digest,a.version,
-                    a.risk,a.args,a.status,a.justification,a.expires_at FROM approvals a
+                    a.risk,a.args,a.status,a.justification,a.expires_at,clock_timestamp() AS server_time,
+                    ARRAY(SELECT source_id FROM jsonb_array_elements_text(a.report->'citations') AS refs(source_id)
+                          WHERE NOT EXISTS(SELECT 1 FROM revoked_sources v WHERE v.tenant_id=r.tenant_id
+                           AND v.incident_id=r.incident_id AND v.source_id=refs.source_id)) AS citations
+                FROM approvals a
                 JOIN runs r ON r.tenant_id=a.tenant_id AND r.id=a.run_id
                 WHERE a.status='waiting' AND r.state='waiting_approval'
                 ORDER BY a.expires_at LIMIT 100
             """).fetchall()
             return [
-                Review(**row)
+                Review(**row,unchanged=row["digest"]==fingerprint(
+                    row["args"],row["workflow_version_id"],row["run_id"]))
                 for row in rows
                 if row["requester"] == actor.user_id
                 or allowed(
