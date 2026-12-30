@@ -173,6 +173,19 @@ def main() -> None:
             assert sum(r["attempts"] for r in totals if r["measurement"]=="unavailable")==2
             assert sql("SELECT has_table_privilege('forge_app','usage_entries','UPDATE')")=="f"
             print("Pricing changes, interrupted generation, replay and reconciliation passed")
+            sql("UPDATE budgets SET org_limit=0.001,run_limit=0.001,agent_limit=0.001")
+            run("exec","-T","api","python","-c",Path("scripts/check_budget.py").read_text())
+            sql("UPDATE reservations SET expires_at=now()-interval '1 second' WHERE state='sent'")
+            run("exec","-T","api","python","-c","""
+from packages.core.runtime import Settings
+from packages.storage.scope import local_scope
+from packages.storage.budget import reconcile
+with local_scope(Settings()) as conn:
+    assert reconcile(conn)==1
+    assert reconcile(conn)==0
+""")
+            assert sql("SELECT count(*) FROM reservations WHERE state='pending'")== "1"
+            print("Preflight, eight concurrent reservations, pending, orphans and settlement passed")
             token = issue(users["viewer"])
             sql("UPDATE invitations SET expires_at=now()-interval '1 minute'")
             assert call("viewer","POST","/invitations/redeem",{"token":token})[0] == 409
