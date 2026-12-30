@@ -5,6 +5,7 @@ import os
 import secrets
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
+from decimal import Decimal
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.error import HTTPError
@@ -154,6 +155,24 @@ def main() -> None:
             assert sql("SELECT v.digest FROM run_agents r JOIN agent_versions v ON r.version_id=v.id")==original["digest"]
             assert sql("SELECT has_table_privilege('forge_app','agent_versions','UPDATE')")=="f"
             print("Concurrent publication, run pin, alias rollback and risk block passed")
+            sql("""
+                INSERT INTO price_book(tenant_id,provider,model,valid_from,source,currency,input_rate,output_rate)
+                SELECT id,'fixture','alpha','2024-01-01 UTC','synthetic','USD',2,6
+                FROM organizations WHERE name='Aurora';
+                INSERT INTO price_book(tenant_id,provider,model,valid_from,source,currency,input_rate,output_rate)
+                SELECT id,'fixture','alpha','2025-01-01 UTC','synthetic','USD',4,12
+                FROM organizations WHERE name='Aurora'
+            """)
+            run("exec","-T","api","python","-c",Path("scripts/check_usage.py").read_text())
+            run_id=sql("SELECT id FROM runs WHERE key='pinned'")
+            path_usage=f"/runs/{run_id}/usage"
+            assert call("viewer","GET",path_usage)[0]==404
+            totals=json.loads(call("admin","GET",path_usage)[1])["items"]
+            assert sum(Decimal(r["amount"]) for r in totals if r["currency"]=="USD")==Decimal("0.0015")
+            assert sum(Decimal(r["amount"]) for r in totals if r["currency"]=="BRL")==Decimal("0.01")
+            assert sum(r["attempts"] for r in totals if r["measurement"]=="unavailable")==2
+            assert sql("SELECT has_table_privilege('forge_app','usage_entries','UPDATE')")=="f"
+            print("Pricing changes, interrupted generation, replay and reconciliation passed")
             token = issue(users["viewer"])
             sql("UPDATE invitations SET expires_at=now()-interval '1 minute'")
             assert call("viewer","POST","/invitations/redeem",{"token":token})[0] == 409

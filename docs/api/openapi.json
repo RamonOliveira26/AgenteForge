@@ -966,6 +966,77 @@
         "title": "Start",
         "type": "object"
       },
+      "Subtotal": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "attempts": {
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "kind": {
+            "enum": [
+              "input",
+              "output",
+              "infra"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "measurement": {
+            "enum": [
+              "estimated",
+              "measured",
+              "unavailable",
+              "local"
+            ],
+            "title": "Measurement",
+            "type": "string"
+          },
+          "units": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Units"
+          }
+        },
+        "required": [
+          "kind",
+          "measurement",
+          "units",
+          "currency",
+          "amount",
+          "attempts"
+        ],
+        "title": "Subtotal",
+        "type": "object"
+      },
       "Target": {
         "additionalProperties": false,
         "properties": {
@@ -1005,6 +1076,29 @@
           "definition"
         ],
         "title": "Template",
+        "type": "object"
+      },
+      "UsageReport": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Subtotal"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "items"
+        ],
+        "title": "UsageReport",
         "type": "object"
       },
       "ValidationError": {
@@ -2626,6 +2720,46 @@
           }
         },
         "summary": "Report"
+      }
+    },
+    "/api/v1/runs/{run_id}/usage": {
+      "get": {
+        "operationId": "usage_api_v1_runs__run_id__usage_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Usage"
       }
     },
     "/healthz": {
