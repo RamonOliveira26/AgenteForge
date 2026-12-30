@@ -7,6 +7,7 @@ from psycopg.errors import UndefinedTable
 from psycopg.types.json import Jsonb
 from redis.exceptions import RedisError
 
+from apps.worker.approval import wait_for_action
 from apps.worker.baseline import investigate
 from apps.worker.delivery import poll
 from apps.worker.specialists import collaborate
@@ -76,7 +77,7 @@ def execute_plan(conn: Connection,config: Settings,run: dict[str,Any]) -> Report
 def consume(config: Settings,run_id: UUID,generation: int) -> bool:
     with local_scope(config) as conn:
         run=conn.execute("""
-            SELECT r.id,r.tenant_id,r.state,r.strategy,r.requested_by,i.sources,c.deadline FROM runs r
+            SELECT r.id,r.tenant_id,r.state,r.strategy,r.requested_by,r.incident_id,r.workflow_version_id,r.request_ticket,i.sources,c.deadline FROM runs r
             JOIN incidents i USING (tenant_id,incident_id)
             JOIN run_controls c ON c.tenant_id=r.tenant_id AND c.run_id=r.id
             JOIN outbox b ON b.run_id=r.id AND b.tenant_id=r.tenant_id
@@ -131,6 +132,9 @@ def consume(config: Settings,run_id: UUID,generation: int) -> bool:
         try:
             limits_for(conn,key)
             report=execute_plan(conn,config,run)
+            if wait_for_action(conn,config,run,report):
+                report=None
+                state='waiting_approval'
         except GenerationError as exc:
             transition=decide(Limits(run["deadline"]),datetime.now(UTC),exc.kind,lease.fence)
             state=transition.state

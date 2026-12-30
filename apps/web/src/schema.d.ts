@@ -1325,6 +1325,11 @@ export interface components {
             /** Incident Id */
             incident_id: string;
             /**
+             * Request Ticket
+             * @default false
+             */
+            request_ticket: boolean;
+            /**
              * Strategy
              * @enum {string}
              */

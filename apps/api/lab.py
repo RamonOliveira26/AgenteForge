@@ -12,10 +12,14 @@ from packages.storage.capacity import Capacity, admit, measure
 from packages.storage.scope import local_scope
 
 
-class Start(Contract):
+class DiagnosisRequest(Contract):
     workflow_version_id: UUID
     incident_id: CaseID
     strategy: Literal["single", "multi"]
+
+
+class Start(DiagnosisRequest):
+    request_ticket: bool=False
 
 
 class Replay(Contract):
@@ -71,7 +75,9 @@ def lab_routes(config: Settings) -> APIRouter:
               idempotency_key: Annotated[str, Header(min_length=1, max_length=128)]) -> Run:
         with local_scope(config) as conn:
             actor = authorize(conn, config, request, "execute")
-            reservation = claim(conn, actor, "run", idempotency_key, body)
+            # Preserve canonical hashes of investigations admitted before approvals.
+            intent = body if body.request_ticket else DiagnosisRequest(**body.model_dump(exclude={"request_ticket"}))
+            reservation = claim(conn, actor, "run", idempotency_key, intent)
             if reservation.cached:
                 saved = Run.model_validate(reservation.cached)
                 response.headers["Location"] = f"/api/v1/runs/{saved.id}"
@@ -89,10 +95,10 @@ def lab_routes(config: Settings) -> APIRouter:
             org = target["id"]
             admit(conn,org)
             created = conn.execute("""
-                INSERT INTO runs (tenant_id, workflow_version_id, incident_id, strategy, key, body_hash, requested_by)
-                VALUES (%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (tenant_id,key) DO NOTHING RETURNING id
+                INSERT INTO runs (tenant_id, workflow_version_id, incident_id, strategy, key, body_hash, requested_by,request_ticket)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (tenant_id,key) DO NOTHING RETURNING id
             """, (org, body.workflow_version_id, body.incident_id, body.strategy,
-                  idempotency_key, digest, actor.user_id)).fetchone()
+                  idempotency_key, digest, actor.user_id,body.request_ticket)).fetchone()
             if created:
                 pin=conn.execute("""
                     INSERT INTO run_agents(tenant_id,run_id,version_id)

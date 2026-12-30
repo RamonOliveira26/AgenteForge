@@ -74,7 +74,7 @@ export function Investigation({locale}:{locale: keyof typeof words}) {
     try {
       const {data} = await client.POST('/api/v1/runs', {
         params:{header:{'idempotency-key':crypto.randomUUID()}},
-        body:{incident_id:selected, strategy:'single', workflow_version_id:lab.workflow_version_id},
+        body:{incident_id:selected, request_ticket:false, strategy:'single', workflow_version_id:lab.workflow_version_id},
         signal:AbortSignal.timeout(12000),
       })
       if (!data) throw Error()
