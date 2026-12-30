@@ -3,7 +3,9 @@ from psycopg.errors import UndefinedTable
 from psycopg.types.json import Jsonb
 
 from apps.worker.baseline import investigate
-from packages.core.investigation import Source
+from packages.core.execution import Payload, compile_plan
+from packages.core.graph import Graph, Node
+from packages.core.investigation import Report, Source
 from packages.core.policy import allowed
 from packages.core.runtime import Settings, ready
 from packages.models.base import GenerationError
@@ -44,7 +46,19 @@ def consume(config: Settings) -> bool:
             INSERT INTO events (tenant_id,run_id,sequence,kind) VALUES (%s,%s,2,'running')
         """, key)
         try:
-            report = investigate(conn,config,*key,[Source(**s) for s in run["sources"]])
+            pinned=conn.execute("SELECT version_id FROM run_agents WHERE run_id=%s",(run["id"],)).fetchone()
+            if not pinned:
+                raise GenerationError("policy")
+            node=Node(name="investigator",version=pinned["version_id"],kind="agent",
+                      inputs="evidence",outputs="diagnosis")
+            graph=Graph(nodes=(node,),edges=(),entry=node.name,finish=node.name)
+
+            def execute(task: Node,values: list[Payload],iteration: int) -> Payload:
+                outcome=investigate(conn,config,*key,[Source(**s) for s in values[0]["sources"]])
+                return outcome.model_dump()
+
+            state=compile_plan(graph,execute)({"sources":run["sources"]})
+            report=Report.model_validate(state["steps"][node.name]["output"])
         except (GenerationError, ValueError):
             conn.execute("UPDATE runs SET state='failed',version=version+1 WHERE tenant_id=%s AND id=%s",key)
             conn.execute("INSERT INTO events (tenant_id,run_id,sequence,kind) VALUES (%s,%s,3,'failed')",key)

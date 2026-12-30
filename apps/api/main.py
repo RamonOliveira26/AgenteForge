@@ -38,7 +38,8 @@ def redact_query(record: logging.LogRecord) -> bool:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    logging.getLogger("httpx").addFilter(redact_query)
+    for client in ("httpx", "httpx2"):
+        logging.getLogger(client).addFilter(redact_query)
     log("api", "started")
     try:
         yield

@@ -39,6 +39,9 @@ def test_scope_rotation_and_redaction(tmp_path: Path, caplog: pytest.LogCaptureF
         assert response.status_code == 422
         assert marker not in response.text
         assert marker not in client.get("/openapi.json").text
+        for logger in ("httpx", "httpx2"):
+            logging.getLogger(logger).info("GET /callback?return_to=%s HTTP/1.1", marker)
     assert marker not in caplog.text
+    assert caplog.text.count("GET /callback?[redacted] HTTP/1.1") == 2
     for path in [Path(".env.example"),Path("docs/api/openapi.json"),Path("apps/web/src/schema.d.ts")]:
         assert marker not in path.read_text(encoding="utf8")
