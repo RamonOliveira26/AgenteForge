@@ -1,6 +1,7 @@
 """Run the published reference investigator in an explicitly local profile."""
 
 import json
+from datetime import UTC, datetime
 from decimal import Decimal
 from time import monotonic
 from uuid import UUID
@@ -13,6 +14,7 @@ from packages.models.deterministic import Deterministic
 from packages.models.ollama import Ollama
 from packages.models.routing import Candidate, Policy, Router
 from packages.storage.budget import dispatch, reserve, settle
+from packages.storage.controls import Cancellation, charge, limits_for
 from packages.storage.lab import connect
 from packages.storage.scope import bind
 from packages.storage.usage import Connection, record
@@ -60,11 +62,13 @@ def investigate(
         1,
         Decimal(0),
     )
+    limits=limits_for(conn,(tenant,run))
     req = Request(
         preview["system"],
         preview["user"],
         content.settings.model,
-        monotonic() + 120,
+        monotonic() + limits.remaining(datetime.now(UTC)),
+        cancel=Cancellation(config,(tenant,run)),
         limit=content.draft.max_tokens,
         temperature=content.settings.temperature,
     )
@@ -73,6 +77,7 @@ def investigate(
     def hold(candidate: Candidate, attempt: UUID) -> None:
         with connect(config) as ledger:
             bind(ledger,tenant)
+            charge(ledger,(tenant,run),len((req.system+req.user).encode())+req.limit,1,limits)
             reserve(
                 ledger,
                 tenant,

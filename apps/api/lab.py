@@ -108,6 +108,44 @@ def lab_routes(config: Settings) -> APIRouter:
             response.headers["Location"] = f"/api/v1/runs/{result.id}"
             return result
 
+    @router.post("/runs/{run_id}/cancel", status_code=202)
+    def cancel(request: Request, run_id: UUID, response: Response,
+               idempotency_key: Annotated[str, Header(min_length=1, max_length=128)]) -> Run:
+        with local_scope(config) as conn:
+            actor = authorize(conn, config, request, "execute")
+            reservation = claim(conn,actor,"cancel",idempotency_key,Replay(parent_id=run_id))
+            if reservation.cached:
+                result=Run.model_validate(reservation.cached)
+            else:
+                key=(actor.tenant_id,run_id)
+                prior=conn.execute("""
+                    SELECT version,state FROM runs WHERE tenant_id=%s AND id=%s FOR NO KEY UPDATE
+                """,key).fetchone()
+                if not prior:
+                    raise HTTPException(404)
+                if prior["state"] not in ("queued","running","retry_wait","waiting_approval"):
+                    raise HTTPException(409)
+                updated=conn.execute("""
+                    UPDATE runs SET version=version+1,state='cancelled'
+                    WHERE tenant_id=%s AND id=%s AND version=%s
+                    RETURNING id,workflow_version_id,incident_id,strategy,state,version,created_at
+                """,(*key,prior["version"])).fetchone()
+                if not updated:
+                    raise HTTPException(409)
+                conn.execute("UPDATE run_controls SET cancelled=true,wake_at=NULL WHERE tenant_id=%s AND run_id=%s",key)
+                conn.execute("""
+                    UPDATE outbox SET complete_at=now() WHERE tenant_id=%s AND run_id=%s AND complete_at IS NULL
+                """,key)
+                conn.execute("""
+                    INSERT INTO events(tenant_id,run_id,sequence,kind)
+                    SELECT %s,%s,coalesce(max(sequence),0)+1,'cancelled' FROM events
+                    WHERE tenant_id=%s AND run_id=%s
+                """,(*key,*key))
+                result=Run(**updated)
+                reservation.finish(conn,result.model_dump(mode="json"))
+            response.headers["Location"]=f"/api/v1/runs/{result.id}"
+            return result
+
     @router.post("/runs/{run_id}/replay", status_code=202)
     def replay(request: Request, run_id: UUID, response: Response,
                idempotency_key: Annotated[str, Header(min_length=1, max_length=128)]) -> Run:

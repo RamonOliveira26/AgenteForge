@@ -12,6 +12,7 @@ from time import monotonic, sleep
 from typing import Any
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
+from uuid import UUID
 
 from lab import setup
 from realm import provision
@@ -91,6 +92,46 @@ def verify_baseline(base: str,cookie: str,get: Callable[[str],Any],run: Callable
     assert sql("""SELECT count(DISTINCT step) FROM usage_entries e JOIN runs r
         ON e.run_id=r.id WHERE r.strategy='multi'""")=="3"
     print("Parallel team execution, citation review and usage per branch passed")
+    run("stop","worker")
+
+    def admit_control(n: int) -> str:
+        request=Request(base+"/api/v1/runs",data=json.dumps({"incident_id":"INC-001",
+            "strategy":"single","workflow_version_id":workflow}).encode(),
+            headers={"Idempotency-Key":f"controlled-{n}","Cookie":cookie,"Origin":"http://127.0.0.1:5173",
+                     "Content-Type":"application/json","X-CSRF-Token":get("/api/v1/csrf")["token"]})
+        with urlopen(request,timeout=30) as response:
+            return str(UUID(json.load(response)["id"]))
+
+    ids=[admit_control(i) for i in range(5)]
+    sql(f"UPDATE run_controls SET deadline=now()-interval '1 second' WHERE run_id='{ids[0]}'")
+    run("exec","-T","api","python","-c",Path("scripts/check_controls.py").read_text(),*ids[:4])
+    trace="/api/v1/runs/"+ids[-1]
+    cancel=Request(base+trace+"/cancel",data=b"{}",headers={
+        "Idempotency-Key":"stop","Cookie":cookie,"Origin":"http://127.0.0.1:5173",
+        "Content-Type":"application/json","X-CSRF-Token":get("/api/v1/csrf")["token"]})
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        processing=pool.submit(run,"exec","-T","api","python","-c","""
+from apps.worker.investigation import consume
+from packages.core.runtime import Settings
+from packages.storage.leases import LostLease
+from uuid import UUID
+import sys
+try:
+    consume(Settings(),UUID(sys.argv[1]),1)
+except LostLease:
+    pass
+""",ids[-1])
+        try:
+            with urlopen(cancel,timeout=30) as response:
+                assert response.status==202
+        except HTTPError as err:
+            assert err.code==409
+        processing.result(timeout=100)
+    assert get(trace)["state"] in ("cancelled","succeeded")
+    assert sql(f"""SELECT count(*) FROM events WHERE run_id='{ids[-1]}'
+        AND kind IN ('cancelled','succeeded')""")=="1"
+    assert sql("SELECT count(*) FROM reservations WHERE state!='settled'")=="0"
+    print("Queue expiration, cancellation race, permanent failure, capacity and timeouts passed")
 
 
 def main(baseline: bool=False) -> None:

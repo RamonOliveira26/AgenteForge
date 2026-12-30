@@ -11,6 +11,8 @@ from packages.core.investigation import Report, Source
 from packages.core.runtime import Settings
 from packages.models.base import GenerationError, Usage
 from packages.storage.checkpoints import checkpoint_scope
+from packages.storage.controls import charge, limits_for
+from packages.storage.scope import local_scope
 from packages.storage.usage import Connection, record
 
 
@@ -64,6 +66,8 @@ def collaborate(conn: Connection, config: Settings, run: dict[str, Any], version
         raise GenerationError("policy")
     key = (run["tenant_id"], run["id"])
     graph = team(version)
+    with local_scope(config) as ledger:
+        charge(ledger,key,len(json.dumps(run['sources']).encode())+512,5,limits_for(ledger,key))
     evidence, conflicts = normalize([Source.model_validate(item) for item in run["sources"]])
 
     def execute(task: Node, values: list[Payload], iteration: int) -> Payload:

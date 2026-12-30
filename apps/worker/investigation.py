@@ -1,4 +1,5 @@
 """Claim a generation in a short transaction. No row lock during inference."""
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -12,10 +13,12 @@ from apps.worker.specialists import collaborate
 from packages.core.execution import Payload, compile_plan
 from packages.core.graph import Graph, Node
 from packages.core.investigation import Report, Source
+from packages.core.limits import Limits, decide
 from packages.core.policy import allowed
 from packages.core.runtime import Settings, ready
 from packages.models.base import GenerationError
 from packages.storage.checkpoints import checkpoint_scope
+from packages.storage.controls import awaken, limits_for
 from packages.storage.leases import LostLease, acquire, heartbeat
 from packages.storage.scope import local_scope
 from packages.storage.usage import Connection
@@ -72,8 +75,9 @@ def execute_plan(conn: Connection,config: Settings,run: dict[str,Any]) -> Report
 def consume(config: Settings,run_id: UUID,generation: int) -> bool:
     with local_scope(config) as conn:
         run=conn.execute("""
-            SELECT r.id,r.tenant_id,r.state,r.strategy,r.requested_by,i.sources FROM runs r
+            SELECT r.id,r.tenant_id,r.state,r.strategy,r.requested_by,i.sources,c.deadline FROM runs r
             JOIN incidents i USING (tenant_id,incident_id)
+            JOIN run_controls c ON c.tenant_id=r.tenant_id AND c.run_id=r.id
             JOIN outbox b ON b.run_id=r.id AND b.tenant_id=r.tenant_id
             WHERE r.id=%s AND b.generation=%s AND b.complete_at IS NULL
             AND ((r.state='queued' AND r.version=b.generation)
@@ -95,6 +99,12 @@ def consume(config: Settings,run_id: UUID,generation: int) -> bool:
                 complete(conn,key,generation)
             return bool(expired)
         run["lease"]=lease
+        if run["deadline"]<=datetime.now(UTC):
+            conn.execute("UPDATE runs SET state='expired',version=version+1 WHERE tenant_id=%s AND id=%s",key)
+            event(conn,key,"expired")
+            complete(conn,key,generation)
+            lease.finish(conn)
+            return True
         if not permitted(conn,run):
             conn.execute("""
                 UPDATE runs SET state='cancelled',version=version+1 WHERE tenant_id=%s AND id=%s
@@ -110,11 +120,21 @@ def consume(config: Settings,run_id: UUID,generation: int) -> bool:
             event(conn,key,"running")
 
     with heartbeat(config,lease),local_scope(config) as conn:
+        state="succeeded"
+        wake=None
+        report=None
         try:
+            limits_for(conn,key)
             report=execute_plan(conn,config,run)
-        except (GenerationError,ValueError):
+        except GenerationError as exc:
+            transition=decide(Limits(run["deadline"]),datetime.now(UTC),exc.kind,lease.fence)
+            state=transition.state
+            wake=transition.wake
+        except ValueError:
+            state="failed"
+        if datetime.now(UTC)>=run["deadline"]:
             report=None
-        state="succeeded" if report else "failed"
+            state="expired"
         if not permitted(conn,run):
             report=None
             state="cancelled"
@@ -123,6 +143,8 @@ def consume(config: Settings,run_id: UUID,generation: int) -> bool:
             WHERE tenant_id=%s AND id=%s AND state='running' AND version=%s
         """,(state,*key,generation+1)).rowcount:
             raise LostLease
+        if state=="retry_wait":
+            conn.execute("UPDATE run_controls SET wake_at=%s WHERE tenant_id=%s AND run_id=%s",(wake,*key))
         if report:
             event(conn,key,"report",report.model_dump())
         event(conn,key,state)
@@ -136,6 +158,7 @@ def tick(config: Settings) -> bool:
         return False
     if config.profile == "lab" and config.local_demo:
         try:
+            awaken(config)
             poll(config,CONSUMER,lambda job,seq: consume(config,job,seq))
         except LostLease:
             return True
