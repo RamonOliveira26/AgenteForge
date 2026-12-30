@@ -7,6 +7,7 @@ from apps.api.contracts import CaseID, Contract, Event, Events, Incident, Page, 
 from apps.api.governance import budget_check
 from apps.api.mutations import claim
 from apps.api.permissions import authorize
+from packages.core.instruments import admitted
 from packages.core.investigation import Report, Source
 from packages.core.reports import Grounded, ground, markdown
 from packages.core.runtime import Settings
@@ -131,6 +132,8 @@ def lab_routes(config: Settings) -> APIRouter:
                 raise HTTPException(409)
             result = Run(**row)
             reservation.finish(conn, result.model_dump(mode='json'))
+            if created:
+                admitted.inc()
             response.headers["Location"] = f"/api/v1/runs/{result.id}"
             return result
 
@@ -217,6 +220,7 @@ def lab_routes(config: Settings) -> APIRouter:
                     INSERT INTO events (tenant_id,run_id,sequence,kind) VALUES (%s,%s,1,'queued')
                 """, (actor.tenant_id, result.id))
                 reservation.finish(conn, result.model_dump(mode="json"))
+                admitted.inc()
             response.headers["Location"] = f"/api/v1/runs/{result.id}"
             return result
 

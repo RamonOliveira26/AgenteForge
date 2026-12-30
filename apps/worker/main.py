@@ -8,6 +8,7 @@ from pathlib import Path
 from threading import Event
 from types import FrameType
 
+from packages.core.instruments import serve
 from packages.core.runtime import Settings, log, ready
 
 
@@ -56,6 +57,7 @@ def main() -> int:
         worker.heartbeat = Path("/tmp/agentforge-worker-ready")
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, worker.shutdown)
+    serve("worker")
     worker.run(investigate)
     return 0
 

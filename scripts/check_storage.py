@@ -265,7 +265,7 @@ for _ in range(2):
     print("Two API replicas, reconnection, expired cursor and revocation on an open stream passed")
 
 
-def main(baseline: bool=False,runtime: bool=False,approval: bool=False,tracing:bool=False) -> None:
+def main(baseline: bool=False,runtime: bool=False,approval: bool=False,tracing:bool=False,metrics:bool=False) -> None:
     project = "af-db-" + secrets.token_hex(6)
     with TemporaryDirectory() as folder:
         path = Path(folder) / "lab.env"
@@ -279,6 +279,7 @@ def main(baseline: bool=False,runtime: bool=False,approval: bool=False,tracing:b
         def run(*args: str) -> str:
             result = subprocess.run(["docker", "compose", "-p", project, "-f", "compose.yaml","-f","ops/identity.yaml",
                                      *(["-f","ops/tracing.yaml"] if tracing else []),
+                                     *(["-f","ops/metrics.yaml"] if metrics else []),
                                      "--env-file", str(path), *args], env=env, check=True,
                                     stdout=subprocess.PIPE, text=True)
             return result.stdout.strip()
@@ -311,6 +312,10 @@ def main(baseline: bool=False,runtime: bool=False,approval: bool=False,tracing:b
                 INSERT INTO web_sessions(id,issuer,subject)
                 VALUES ('{digest}','http://127.0.0.1:18180/realms/forge','{account}')
             """)
+            if metrics:
+                from check_metrics import verify_metrics
+                verify_metrics(base,cookie,get,run)
+                return
             if tracing:
                 from check_trace import verify_trace
                 verify_trace(base,cookie,get,run)

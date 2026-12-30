@@ -7,6 +7,7 @@ from threading import Lock
 from time import monotonic
 from uuid import UUID, uuid4
 
+from packages.core.instruments import provider
 from packages.core.tracing import span
 from packages.models.base import GenerationError, Provider, Request, Result, validate_profile
 
@@ -135,6 +136,7 @@ class Router:
                     self.breakers[key] = self.clock() + 30
             finally:
                 attempt.elapsed = self.clock() - start
+                provider.labels("ok" if result is not None else "error").observe(attempt.elapsed)
                 if settle:
                     settle(option, attempt.id, result)
         raise RoutingError(failure, attempts)

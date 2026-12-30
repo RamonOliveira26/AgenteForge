@@ -2,9 +2,11 @@ import logging
 import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from time import monotonic
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from pydantic import BaseModel
+from starlette.middleware.base import RequestResponseEndpoint
 
 from apps.api.agents import registry
 from apps.api.approvals import approvals
@@ -25,6 +27,7 @@ from apps.api.tools import tools
 from apps.api.usage import usage_routes
 from apps.api.versions import versions
 from apps.api.workflows import workflows
+from packages.core.instruments import request_time, serve
 from packages.core.runtime import VERSION, Settings, log, ready
 
 
@@ -48,6 +51,7 @@ def redact_query(record: logging.LogRecord) -> bool:
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     for client in ("httpx", "httpx2"):
         logging.getLogger(client).addFilter(redact_query)
+    serve("api")
     log("api", "started")
     try:
         yield
@@ -61,6 +65,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.config = config
     install_http(app,config)
     install_contracts(app)
+
+    @app.middleware("http")
+    async def measure_request(request:Request,call_next:RequestResponseEndpoint)->Response:
+        before=monotonic()
+        status=500
+        try:
+            reply=await call_next(request)
+            status=reply.status_code
+            return reply
+        finally:
+            request_time(request.method,request.url.path,status,monotonic()-before)
+
     if config.profile == "lab" and config.local_demo and config.lab_oidc:
         app.include_router(routes(config))
         app.include_router(members(config, LabDelivery()))

@@ -1,5 +1,6 @@
 """Claim a generation in a short transaction. No row lock during inference."""
 from datetime import UTC, datetime
+from time import monotonic
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -14,6 +15,7 @@ from apps.worker.inputs import scoped_inputs
 from apps.worker.specialists import collaborate
 from packages.core.execution import Payload, compile_plan
 from packages.core.graph import Graph, Node
+from packages.core.instruments import attempts, execution
 from packages.core.investigation import Report, Source
 from packages.core.limits import Limits, decide
 from packages.core.policy import allowed
@@ -109,6 +111,8 @@ def consume(config: Settings,run_id: UUID,generation: int) -> bool:
                 event(conn,key,"attempts_exhausted")
                 complete(conn,key,generation)
             return bool(expired)
+        attempts.inc()
+        started=monotonic()
         run["lease"]=lease
         if run["deadline"]<=datetime.now(UTC):
             conn.execute("UPDATE runs SET state='expired',version=version+1 WHERE tenant_id=%s AND id=%s",key)
@@ -166,6 +170,7 @@ def consume(config: Settings,run_id: UUID,generation: int) -> bool:
         event(conn,key,state)
         complete(conn,key,generation)
         lease.finish(conn)
+    execution.labels(state).observe(monotonic()-started)
     return True
 
 
