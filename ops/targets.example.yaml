@@ -1,0 +1,45 @@
+project: AgentForge
+version: "1.0.0"
+repository: RamonOliveira26/AgenteForge
+base_branch: main
+implementation_branch: codex/agentforge-v1
+registry: ""
+permissions:
+  create_repository: false
+  push_and_open_pr: false
+  integrate: false
+  publish_artifacts: false
+  deploy_staging: false
+  deploy_production: false
+  publish_release: false
+  change_visibility: false
+  allow_paid_usage: false
+visibility: preserve
+license: ""
+staging:
+  context: ""
+  cluster_uid: ""
+  namespace: ""
+  url: ""
+  github_environment: staging
+  oidc_issuer: ""
+  secret_refs: {}
+production:
+  context: ""
+  cluster_uid: ""
+  namespace: ""
+  url: ""
+  github_environment: production
+  oidc_issuer: ""
+  secret_refs: {}
+models:
+  mode: local
+  primary: ""
+  fallback: ""
+  price_table_ref: ""
+  paid_budget_usd: 0
+operations:
+  alert_receiver_ref: ""
+  backup_target_ref: ""
+  monitoring_url: ""
+  postcheck_runner: ""

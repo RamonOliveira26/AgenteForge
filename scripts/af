@@ -1,5 +1,14 @@
 #!/usr/bin/env python3
+import subprocess
+import sys
+
 from tracking import main
 
+TOOLS = {"preflight": "preflight", "bootstrap": "bootstrap_target"}
+
 if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] in TOOLS:
+        script = "scripts/" + TOOLS[sys.argv[1]] + ".py"
+        command = ["uv", "run", "--no-sync", "python", script, *sys.argv[2:]]
+        sys.exit(subprocess.run(command, check=False).returncode)
     main()
