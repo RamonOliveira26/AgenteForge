@@ -141,7 +141,7 @@ def main() -> None:
                 INSERT INTO run_agents SELECT tenant_id,id,'{version}' FROM previous;
             """)
             assert call("admin","PUT",publishing,{"expected_revision":1,
-                "draft":{**draft,"name":"Changed"}})[0]==200
+                "draft":{**draft,"name":"Changed","tools":["logs"]}})[0]==200
             result,newer=call("admin","POST",publishing+"/versions",
                               {**publish,"prompt_id":second,"expected_revision":2})
             assert result==201
@@ -186,8 +186,14 @@ with local_scope(Settings()) as conn:
 """)
             assert sql("SELECT count(*) FROM reservations WHERE state='pending'")== "1"
             print("Preflight, eight concurrent reservations, pending, orphans and settlement passed")
+            spec={"name":"logs","purpose":"Review error codes"}
+            assert call("operator","POST","/tools",spec)[0]==403
+            status,item=call("admin","POST","/tools",spec)
+            assert status==201 and json.loads(item)["version"]==1
+            assert json.loads(call("admin","GET","/tools")[1])[0]["scope"]=="evidence:read"
+            assert json.loads(call("viewer","GET","/tools")[1])==[]
             active_version=json.loads(newer)["id"]
-            agent_node={"name":"review","kind":"agent","version":active_version,
+            agent_node={"name":"review","kind":"agent","tools":["logs"],"version":active_version,
                         "inputs":"evidence","outputs":"diagnosis"}
             base_graph={"nodes":[agent_node],"edges":[],"entry":"review","finish":"review"}
             source={"name":"start","kind":"source","inputs":"evidence","outputs":"evidence"}
@@ -211,6 +217,29 @@ with local_scope(Settings()) as conn:
                     assert call("admin","POST",draft_path+"/versions",
                                 {"expected_revision":expected+1})[0]==422
                 assert json.loads(call("admin","GET",immutable_path)[1])==json.loads(published)
+            tool_workflow=json.loads(published)["id"]
+            assert sql(f"SELECT version FROM workflow_tools WHERE workflow_version_id='{tool_workflow}'")=="1"
+            status,item=call("admin","POST","/tools",{**spec,"max_bytes":8192})
+            assert status==201 and json.loads(item)["version"]==2
+            probe="""
+import sys
+from uuid import UUID
+from packages.core.runtime import Settings
+from packages.storage.scope import local_scope
+from packages.storage.catalog import resolve
+with local_scope(Settings()) as conn:
+    org=conn.execute("SELECT lab_tenant() AS id").fetchone()["id"]
+    try:
+        tool=resolve(conn,org,UUID(sys.argv[1]),"logs")
+    except PermissionError:
+        assert sys.argv[2]=="denied"
+    else:
+        assert sys.argv[2]=="allowed" and tool.version==1
+"""
+            run("exec","-T","api","python","-c",probe,tool_workflow,"allowed")
+            assert call("admin","POST","/tools/logs/versions/1/revoke",{})[0]==200
+            run("exec","-T","api","python","-c",probe,tool_workflow,"denied")
+            print("Tool registration, scope, version pin and emergency revocation passed")
             # Give the Boreal fixture its own publishing permission. The foreign
             # agent must still be unavailable even to an authorized publisher.
             boreal_user = sql("SELECT id FROM users WHERE subject='"+users["viewer"]+"'")

@@ -85,6 +85,93 @@
         "title": "Block",
         "type": "object"
       },
+      "Capability": {
+        "additionalProperties": false,
+        "properties": {
+          "approval": {
+            "enum": [
+              "required",
+              "none"
+            ],
+            "title": "Approval",
+            "type": "string"
+          },
+          "effect": {
+            "enum": [
+              "read",
+              "simulated_write"
+            ],
+            "title": "Effect",
+            "type": "string"
+          },
+          "input_schema": {
+            "additionalProperties": true,
+            "title": "Input Schema",
+            "type": "object"
+          },
+          "max_bytes": {
+            "default": 32768,
+            "maximum": 65536.0,
+            "minimum": 256.0,
+            "title": "Max Bytes",
+            "type": "integer"
+          },
+          "name": {
+            "enum": [
+              "logs",
+              "metrics",
+              "deployments",
+              "procedures",
+              "ticket"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "output_schema": {
+            "additionalProperties": true,
+            "title": "Output Schema",
+            "type": "object"
+          },
+          "purpose": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Purpose",
+            "type": "string"
+          },
+          "scope": {
+            "enum": [
+              "evidence:read",
+              "ticket:write"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "timeout_ms": {
+            "default": 1500,
+            "maximum": 5000.0,
+            "minimum": 50.0,
+            "title": "Timeout Ms",
+            "type": "integer"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "purpose",
+          "version",
+          "scope",
+          "approval",
+          "effect",
+          "input_schema",
+          "output_schema"
+        ],
+        "title": "Capability",
+        "type": "object"
+      },
       "Capacity": {
         "properties": {
           "backlog": {
@@ -1005,6 +1092,48 @@
           "token"
         ],
         "title": "Redemption",
+        "type": "object"
+      },
+      "Registration": {
+        "additionalProperties": false,
+        "properties": {
+          "max_bytes": {
+            "default": 32768,
+            "maximum": 65536.0,
+            "minimum": 256.0,
+            "title": "Max Bytes",
+            "type": "integer"
+          },
+          "name": {
+            "enum": [
+              "logs",
+              "metrics",
+              "deployments",
+              "procedures",
+              "ticket"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "purpose": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Purpose",
+            "type": "string"
+          },
+          "timeout_ms": {
+            "default": 1500,
+            "maximum": 5000.0,
+            "minimum": 50.0,
+            "title": "Timeout Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "purpose"
+        ],
+        "title": "Registration",
         "type": "object"
       },
       "Report": {
@@ -3325,6 +3454,123 @@
           }
         },
         "summary": "Usage"
+      }
+    },
+    "/api/v1/tools": {
+      "get": {
+        "operationId": "catalog_api_v1_tools_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Capability"
+                  },
+                  "title": "Response Catalog Api V1 Tools Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Catalog"
+      },
+      "post": {
+        "operationId": "add_api_v1_tools_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Registration"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Capability"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add"
+      }
+    },
+    "/api/v1/tools/{name}/versions/{version}/revoke": {
+      "post": {
+        "operationId": "disable_api_v1_tools__name__versions__version__revoke_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "enum": [
+                "logs",
+                "metrics",
+                "deployments",
+                "procedures",
+                "ticket"
+              ],
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "boolean"
+                  },
+                  "title": "Response Disable Api V1 Tools  Name  Versions  Version  Revoke Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Disable"
       }
     },
     "/api/v1/workflows": {

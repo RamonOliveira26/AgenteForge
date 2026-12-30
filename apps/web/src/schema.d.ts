@@ -604,6 +604,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tools": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Catalog */
+        get: operations["catalog_api_v1_tools_get"];
+        put?: never;
+        /** Add */
+        post: operations["add_api_v1_tools_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tools/{name}/versions/{version}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Disable */
+        post: operations["disable_api_v1_tools__name__versions__version__revoke_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workflows": {
         parameters: {
             query?: never;
@@ -759,6 +794,51 @@ export interface components {
         Block: {
             /** Reason */
             reason: string;
+        };
+        /** Capability */
+        Capability: {
+            /**
+             * Approval
+             * @enum {string}
+             */
+            approval: "required" | "none";
+            /**
+             * Effect
+             * @enum {string}
+             */
+            effect: "read" | "simulated_write";
+            /** Input Schema */
+            input_schema: {
+                [key: string]: unknown;
+            };
+            /**
+             * Max Bytes
+             * @default 32768
+             */
+            max_bytes: number;
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "logs" | "metrics" | "deployments" | "procedures" | "ticket";
+            /** Output Schema */
+            output_schema: {
+                [key: string]: unknown;
+            };
+            /** Purpose */
+            purpose: string;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "evidence:read" | "ticket:write";
+            /**
+             * Timeout Ms
+             * @default 1500
+             */
+            timeout_ms: number;
+            /** Version */
+            version: number;
         };
         /** Capacity */
         Capacity: {
@@ -1103,6 +1183,26 @@ export interface components {
         Redemption: {
             /** Token */
             token: string;
+        };
+        /** Registration */
+        Registration: {
+            /**
+             * Max Bytes
+             * @default 32768
+             */
+            max_bytes: number;
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "logs" | "metrics" | "deployments" | "procedures" | "ticket";
+            /** Purpose */
+            purpose: string;
+            /**
+             * Timeout Ms
+             * @default 1500
+             */
+            timeout_ms: number;
         };
         /** Report */
         Report: {
@@ -2564,6 +2664,93 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UsageReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    catalog_api_v1_tools_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Capability"][];
+                };
+            };
+        };
+    };
+    add_api_v1_tools_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Registration"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Capability"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    disable_api_v1_tools__name__versions__version__revoke_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: "logs" | "metrics" | "deployments" | "procedures" | "ticket";
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: boolean;
+                    };
                 };
             };
             /** @description Validation Error */

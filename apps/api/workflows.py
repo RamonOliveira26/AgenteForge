@@ -11,6 +11,7 @@ from apps.api.contracts import Contract
 from apps.api.permissions import authorize
 from packages.core.graph import Graph
 from packages.core.runtime import Settings
+from packages.storage.catalog import pin
 from packages.storage.scope import local_scope
 
 
@@ -120,6 +121,10 @@ def workflows(config: Settings) -> APIRouter:
             ).fetchone()
             if not saved:
                 raise HTTPException(409)
+            try:
+                pin(conn,actor.tenant_id,saved["id"],{tool for node in draft.graph.nodes for tool in node.tools})
+            except PermissionError as exc:
+                raise HTTPException(422) from exc
             return Revision(**saved)
 
     @router.get("/{workflow_id}/versions/{version_id}")
