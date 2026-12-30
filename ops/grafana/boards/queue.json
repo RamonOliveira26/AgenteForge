@@ -1,0 +1,316 @@
+{
+  "uid": "af-queue",
+  "title": "Queue · Saturation",
+  "tags": [
+    "agentforge",
+    "lab"
+  ],
+  "editable": false,
+  "schemaVersion": 39,
+  "version": 1,
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "refresh": "10s",
+  "timezone": "utc",
+  "links": [
+    {
+      "type": "dashboards",
+      "tags": [
+        "agentforge"
+      ],
+      "title": "Correlate by time",
+      "includeVars": true,
+      "keepTime": true,
+      "asDropdown": true
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "type": "custom",
+        "name": "environment",
+        "label": "Environment",
+        "query": "lab",
+        "current": {
+          "text": "lab",
+          "value": "lab"
+        },
+        "options": [
+          {
+            "text": "lab",
+            "value": "lab",
+            "selected": true
+          }
+        ]
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Queue depth",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "af-series"
+      },
+      "description": "short · sum(af_queue_depth{environment=~\"$environment\"})",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No samples",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "af-series"
+          },
+          "expr": "sum(af_queue_depth{environment=~\"$environment\"})"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "title": "Oldest queued run",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "af-series"
+      },
+      "description": "s · max(af_oldest_queued_seconds{environment=~\"$environment\"})",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "No samples",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "af-series"
+          },
+          "expr": "max(af_oldest_queued_seconds{environment=~\"$environment\"})"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "title": "Active worker slots",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "af-series"
+      },
+      "description": "short · sum(af_active_workers{environment=~\"$environment\"})",
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No samples",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "af-series"
+          },
+          "expr": "sum(af_active_workers{environment=~\"$environment\"})"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "title": "Attempts",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "af-series"
+      },
+      "description": "short · sum(af_attempts_total{environment=~\"$environment\"})",
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No samples",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "af-series"
+          },
+          "expr": "sum(af_attempts_total{environment=~\"$environment\"})"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "title": "Human review",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "af-series"
+      },
+      "description": "short · sum(af_human_waiting{environment=~\"$environment\"})",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No samples",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "af-series"
+          },
+          "expr": "sum(af_human_waiting{environment=~\"$environment\"})"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "title": "Total human wait",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "af-series"
+      },
+      "description": "s · sum(af_human_wait_seconds_total{environment=~\"$environment\"})",
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "No samples",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "af-series"
+          },
+          "expr": "sum(af_human_wait_seconds_total{environment=~\"$environment\"})"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    }
+  ]
+}

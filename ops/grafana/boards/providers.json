@@ -1,0 +1,316 @@
+{
+  "uid": "af-providers",
+  "title": "Provider · Usage",
+  "tags": [
+    "agentforge",
+    "lab"
+  ],
+  "editable": false,
+  "schemaVersion": 39,
+  "version": 1,
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "refresh": "10s",
+  "timezone": "utc",
+  "links": [
+    {
+      "type": "dashboards",
+      "tags": [
+        "agentforge"
+      ],
+      "title": "Correlate by time",
+      "includeVars": true,
+      "keepTime": true,
+      "asDropdown": true
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "type": "custom",
+        "name": "environment",
+        "label": "Environment",
+        "query": "lab",
+        "current": {
+          "text": "lab",
+          "value": "lab"
+        },
+        "options": [
+          {
+            "text": "lab",
+            "value": "lab",
+            "selected": true
+          }
+        ]
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "p50",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "af-series"
+      },
+      "description": "s · histogram_quantile(0.5, sum by (le) (rate(af_model_seconds_bucket{environment=~\"$environment\"}[2m])))",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "No samples",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "af-series"
+          },
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(af_model_seconds_bucket{environment=~\"$environment\"}[2m])))"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "title": "p95",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "af-series"
+      },
+      "description": "s · histogram_quantile(0.95, sum by (le) (rate(af_model_seconds_bucket{environment=~\"$environment\"}[2m])))",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "No samples",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "af-series"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(af_model_seconds_bucket{environment=~\"$environment\"}[2m])))"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "title": "p99",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "af-series"
+      },
+      "description": "s · histogram_quantile(0.99, sum by (le) (rate(af_model_seconds_bucket{environment=~\"$environment\"}[2m])))",
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "No samples",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "af-series"
+          },
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(af_model_seconds_bucket{environment=~\"$environment\"}[2m])))"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "title": "Tokens by measurement",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "af-series"
+      },
+      "description": "short · sum by (measurement) (af_tokens_total{environment=~\"$environment\"})",
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No samples",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "af-series"
+          },
+          "expr": "sum by (measurement) (af_tokens_total{environment=~\"$environment\"})"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "title": "Measured spend",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "af-series"
+      },
+      "description": "currencyUSD · sum(af_measured_usd_total{environment=~\"$environment\"})",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "noValue": "No samples",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "af-series"
+          },
+          "expr": "sum(af_measured_usd_total{environment=~\"$environment\"})"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "title": "Provider errors",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "af-series"
+      },
+      "description": "short · sum(af_model_seconds_count{environment=~\"$environment\",outcome=\"error\"})",
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No samples",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "af-series"
+          },
+          "expr": "sum(af_model_seconds_count{environment=~\"$environment\",outcome=\"error\"})"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    }
+  ]
+}

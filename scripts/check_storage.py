@@ -265,7 +265,7 @@ for _ in range(2):
     print("Two API replicas, reconnection, expired cursor and revocation on an open stream passed")
 
 
-def main(baseline: bool=False,runtime: bool=False,approval: bool=False,tracing:bool=False,metrics:bool=False) -> None:
+def main(baseline: bool=False,runtime: bool=False,approval: bool=False,tracing:bool=False,metrics:bool=False,boards:bool=False) -> None:
     project = "af-db-" + secrets.token_hex(6)
     with TemporaryDirectory() as folder:
         path = Path(folder) / "lab.env"
@@ -276,10 +276,18 @@ def main(baseline: bool=False,runtime: bool=False,approval: bool=False,tracing:b
         env.update(LAB_API_PORT="0",REALM_PATH=realm.as_posix())
         cookie = "af_session="+secrets.token_urlsafe(48)
 
+        if boards:
+            metrics=True
+            password=secrets.token_urlsafe(36)
+            secret=Path(folder)/"grafana.txt"
+            secret.write_text(password,encoding="ascii")
+            env["GRAFANA_LAB_FILE"]=secret.as_posix()
+
         def run(*args: str) -> str:
             result = subprocess.run(["docker", "compose", "-p", project, "-f", "compose.yaml","-f","ops/identity.yaml",
                                      *(["-f","ops/tracing.yaml"] if tracing else []),
                                      *(["-f","ops/metrics.yaml"] if metrics else []),
+                                     *(["-f","ops/dashboards.yaml"] if boards else []),
                                      "--env-file", str(path), *args], env=env, check=True,
                                     stdout=subprocess.PIPE, text=True)
             return result.stdout.strip()
@@ -312,6 +320,10 @@ def main(baseline: bool=False,runtime: bool=False,approval: bool=False,tracing:b
                 INSERT INTO web_sessions(id,issuer,subject)
                 VALUES ('{digest}','http://127.0.0.1:18180/realms/forge','{account}')
             """)
+            if boards:
+                from check_dashboards import verify_boards
+                verify_boards(base,cookie,get,run,password)
+                return
             if metrics:
                 from check_metrics import verify_metrics
                 verify_metrics(base,cookie,get,run)
