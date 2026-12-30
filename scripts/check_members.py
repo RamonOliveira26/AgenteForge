@@ -230,6 +230,8 @@ with local_scope(Settings()) as conn:
             run("exec","-T","api","python","-c",checkpoint,org,run_id,other,"incompatible")
             sql(f"UPDATE runs SET checkpoint_schema=1 WHERE id='{run_id}'")
             print("Process restart, checkpoint scope and version checks passed")
+            run("exec","-T","api","python","-c",Path("scripts/check_leases.py").read_text())
+            print("Lease expiration, renewal, takeover and stale fence rejection passed")
             token = issue(users["viewer"])
             sql("UPDATE invitations SET expires_at=now()-interval '1 minute'")
             assert call("viewer","POST","/invitations/redeem",{"token":token})[0] == 409

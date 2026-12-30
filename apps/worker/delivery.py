@@ -78,6 +78,11 @@ def poll(config: Settings, consumer: str, consume: Callable[[UUID, int], bool]) 
     ) as queue:
         publish(config, queue)
         group(queue, stream)
+        recovered: Any=queue.xautoclaim(stream,GROUP,consumer,30000,"0-0",count=1)
+        if recovered[1]:
+            for entry,fields in recovered[1]:
+                deliver(queue,stream,entry,fields,consume)
+            return
         messages: Any = queue.xreadgroup(GROUP, consumer, {stream: ">"}, count=1)
         for _, batch in messages:
             for entry, fields in batch:
