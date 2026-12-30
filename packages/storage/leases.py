@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from contextvars import copy_context
 from dataclasses import dataclass
 from threading import Event, Thread
 from uuid import UUID
@@ -82,7 +83,8 @@ def heartbeat(config: Settings, lease: Lease) -> Iterator[None]:
                 lost.set()
                 return
 
-    thread = Thread(target=pulse, daemon=True)
+    context=copy_context()
+    thread = Thread(target=context.run,args=(pulse,), daemon=True)
     thread.start()
     try:
         yield

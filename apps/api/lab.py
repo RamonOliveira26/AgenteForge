@@ -8,6 +8,7 @@ from apps.api.mutations import claim
 from apps.api.permissions import authorize
 from packages.core.investigation import Report
 from packages.core.runtime import Settings
+from packages.storage.capacity import Capacity, admit, measure
 from packages.storage.scope import local_scope
 
 
@@ -28,6 +29,12 @@ class Lab(Contract):
 
 def lab_routes(config: Settings) -> APIRouter:
     router = APIRouter(prefix="/api/v1")
+
+    @router.get("/queue")
+    def capacity(request: Request) -> Capacity:
+        with local_scope(config) as conn:
+            actor=authorize(conn,config,request,"read")
+            return measure(conn,actor.tenant_id)
 
     @router.get("/lab")
     def discovery(request: Request) -> Lab:
@@ -80,6 +87,7 @@ def lab_routes(config: Settings) -> APIRouter:
             if not target:
                 raise HTTPException(404)
             org = target["id"]
+            admit(conn,org)
             created = conn.execute("""
                 INSERT INTO runs (tenant_id, workflow_version_id, incident_id, strategy, key, body_hash, requested_by)
                 VALUES (%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (tenant_id,key) DO NOTHING RETURNING id
@@ -162,6 +170,7 @@ def lab_routes(config: Settings) -> APIRouter:
                     raise HTTPException(404)
                 if parent["state"] not in {"failed", "succeeded", "cancelled", "expired"}:
                     raise HTTPException(409)
+                admit(conn,actor.tenant_id)
                 row = conn.execute("""
                     INSERT INTO runs (tenant_id,workflow_version_id,incident_id,strategy,
                                       key,body_hash,requested_by,parent_id)

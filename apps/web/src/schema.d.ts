@@ -451,6 +451,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Capacity */
+        get: operations["capacity_api_v1_queue_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs": {
         parameters: {
             query?: never;
@@ -742,6 +759,21 @@ export interface components {
         Block: {
             /** Reason */
             reason: string;
+        };
+        /** Capacity */
+        Capacity: {
+            /** Backlog */
+            backlog: number;
+            /** Concurrency */
+            concurrency: number;
+            /** Estimate Seconds */
+            estimate_seconds: number | null;
+            /** Oldest Seconds */
+            oldest_seconds: number | null;
+            /** Pending */
+            pending: number;
+            /** Running */
+            running: number;
         };
         /** Change */
         Change: {
@@ -2253,6 +2285,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    capacity_api_v1_queue_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Capacity"];
                 };
             };
         };

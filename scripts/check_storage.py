@@ -132,6 +132,68 @@ except LostLease:
         AND kind IN ('cancelled','succeeded')""")=="1"
     assert sql("SELECT count(*) FROM reservations WHERE state!='settled'")=="0"
     print("Queue expiration, cancellation race, permanent failure, capacity and timeouts passed")
+    sql("""UPDATE scheduling SET backlog=3,concurrency=1 WHERE tenant_id=lab_tenant()""")
+    accepted=[admit_control(n) for n in (21,22,23)]
+    try:
+        admit_control(24)
+    except HTTPError as exc:
+        assert exc.code==429
+    else:
+        raise AssertionError("Tenant overload accepted")
+    status=get("/api/v1/queue")
+    assert status["pending"]==3 and status["oldest_seconds"]>=0 and status["estimate_seconds"] is not None
+    req=Request(base+"/api/v1/runs/"+accepted[0]+"/cancel",data=b"{}",headers={
+        "Idempotency-Key":"stop-capacity","Cookie":cookie,"Origin":"http://127.0.0.1:5173",
+        "Content-Type":"application/json","X-CSRF-Token":get("/api/v1/csrf")["token"]})
+    with urlopen(req,timeout=30) as response:
+        assert response.status==202
+    accepted.append(admit_control(24))
+    sql("""INSERT INTO workflow_versions(tenant_id,name,revision)
+        SELECT id,'lab',1 FROM organizations WHERE name='Boreal';
+        INSERT INTO incidents(tenant_id,incident_id,title,observed_at,seed,sources)
+        SELECT id,'INC-021','Boreal fixture',now(),17,'[]' FROM organizations WHERE name='Boreal';
+        INSERT INTO runs(tenant_id,workflow_version_id,incident_id,strategy,key,body_hash,requested_by)
+        SELECT w.tenant_id,w.id,'INC-021','single','boreal','fixture',u.id FROM workflow_versions w
+        JOIN organizations o ON w.tenant_id=o.id AND o.name='Boreal'
+        CROSS JOIN users u WHERE u.subject='owner-boreal' AND w.name='lab';
+        INSERT INTO events(tenant_id,run_id,sequence,kind)
+        SELECT tenant_id,id,1,'queued' FROM runs WHERE key='boreal'""")
+    run("run","--rm","migrate","python","-c","""
+from packages.core.runtime import Settings
+from packages.storage.lab import connect
+from packages.storage.baseline import seed_baseline
+with connect(Settings()) as conn:
+    row=conn.execute("SELECT tenant_id,workflow_version_id FROM runs WHERE key='boreal'").fetchone()
+    seed_baseline(conn,row['tenant_id'],row['workflow_version_id'])
+    conn.execute('''INSERT INTO run_agents(tenant_id,run_id,version_id)
+        SELECT r.tenant_id,r.id,b.version_id FROM runs r JOIN baseline_versions b
+        ON r.tenant_id=b.tenant_id AND r.workflow_version_id=b.workflow_id WHERE r.key='boreal' ''')
+""")
+    run("exec","-T","api","python","-c","""
+from apps.worker.investigation import tick
+from packages.core.runtime import Settings
+for _ in range(2):
+    assert tick(Settings())
+""")
+    assert sql("SELECT state FROM runs WHERE key='boreal'")=="succeeded"
+    assert get("/api/v1/queue")["pending"]==2
+    run("up","-d","--wait","--scale","worker=2","worker")
+    deadline=monotonic()+120
+    while monotonic()<deadline:
+        if all(get("/api/v1/runs/"+run_id)["state"]=="succeeded" for run_id in accepted[1:]):
+            break
+        sleep(1)
+    else:
+        raise AssertionError("Accepted work was lost")
+    assert sql("""SELECT max(used) FROM (
+        SELECT sum(CASE WHEN kind='running' THEN 1 ELSE -1 END)
+          OVER (ORDER BY occurred_at,sequence) AS used FROM events
+          WHERE tenant_id=lab_tenant() AND kind IN ('running','succeeded')
+          AND run_id IN (SELECT id FROM runs WHERE state='succeeded')
+    ) samples""")=="1"
+    run("stop","worker")
+    sql("UPDATE scheduling SET backlog=20,concurrency=2")
+    print("Tenant overload, slot recycling, fair turns and bounded concurrency passed")
     run("up","-d","--wait","--scale","api=2","api")
     replica="http://"+run("port","--index","2","api","8100")
     assert replica!=base

@@ -55,10 +55,13 @@ def seed_baseline(conn: Connection, tenant: UUID, workflow: UUID) -> None:
     agent = conn.execute(
         """
         INSERT INTO agents(tenant_id,owner,draft)
-        SELECT %s,id,%s FROM users WHERE issuer='urn:agentforge:lab' AND subject='owner-aurora'
+        SELECT o.id,u.id,%s FROM users u
+        JOIN organizations o ON u.subject='owner-' || lower(o.name)
+        JOIN memberships m ON m.user_id=u.id AND m.tenant_id=o.id
+        WHERE u.issuer='urn:agentforge:lab' AND o.id=%s AND m.status='active'
         RETURNING id
     """,
-        (tenant, Jsonb(draft)),
+        (Jsonb(draft), tenant),
     ).fetchone()
     if not agent or not template:
         raise RuntimeError("Cannot seed baseline")

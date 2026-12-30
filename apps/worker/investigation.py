@@ -17,6 +17,7 @@ from packages.core.limits import Limits, decide
 from packages.core.policy import allowed
 from packages.core.runtime import Settings, ready
 from packages.models.base import GenerationError
+from packages.storage.capacity import turn
 from packages.storage.checkpoints import checkpoint_scope
 from packages.storage.controls import awaken, limits_for
 from packages.storage.leases import LostLease, acquire, heartbeat
@@ -87,6 +88,10 @@ def consume(config: Settings,run_id: UUID,generation: int) -> bool:
         if not run:
             return True
         key=(run["tenant_id"],run_id)
+        if run["state"]=="queued":
+            free=conn.execute("SELECT slot_available(%s) AS free",(config.inference,)).fetchone()
+            if not free or not free["free"]:
+                return False
         lease=acquire(conn,run_id,UUID(CONSUMER))
         if not lease:
             expired=conn.execute("""
@@ -158,8 +163,9 @@ def tick(config: Settings) -> bool:
         return False
     if config.profile == "lab" and config.local_demo:
         try:
-            awaken(config)
-            poll(config,CONSUMER,lambda job,seq: consume(config,job,seq))
+            with turn(config):
+                awaken(config)
+                poll(config,CONSUMER,lambda job,seq: consume(config,job,seq))
         except LostLease:
             return True
         except (UndefinedTable,RedisError):
