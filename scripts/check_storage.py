@@ -57,6 +57,22 @@ def verify_baseline(base: str,cookie: str,get: Callable[[str],Any],run: Callable
     assert sql("SELECT count(*) FROM reservations WHERE state='settled'")=="3"
     assert sql("SELECT count(*) FROM audit_log WHERE action='run.succeeded'")=="3"
     print("Three synthetic cases, abstention, version, usage, reservations and audit passed")
+    from datetime import UTC, datetime, timedelta, timezone
+    from urllib.parse import urlencode
+    now=datetime.now(UTC)
+    query=urlencode({"start":(now-timedelta(hours=1)).astimezone(timezone(timedelta(hours=-3))).isoformat(),
+                     "end":now.isoformat()})
+    counts=get("/api/v1/overview?"+query)
+    assert counts["finished"]==counts["succeeded"]==counts["measured"]==counts["total"]==3
+    assert counts["queue"]==0 and counts["pending"]==0
+    assert counts["tokens"]==int(sql("SELECT sum(quantity) FROM usage_entries"))
+    assert counts["p95_ms"] is not None
+    listing=get("/api/v1/runs?"+query+"&view=finished&limit=2")
+    rest=get("/api/v1/runs?"+query+"&view=finished&cursor="+listing["next_cursor"])
+    assert len({r["id"] for r in listing["items"]+rest["items"]})==3
+    past=get("/api/v1/overview?start=2000-01-01T00:00:00Z&end=2000-01-02T00:00:00Z")
+    assert past["total"]==0 and past["tokens"] is None and past["p95_ms"] is None
+    print("Independent totals, timezone conversion, empty windows and filtered pagination passed")
     replay = Request(base+route+"/replay", data=b"{}", headers={
         "Idempotency-Key":"repeat", "Cookie":cookie, "Content-Type":"application/json",
         "Origin":"http://127.0.0.1:5173", "X-CSRF-Token":get("/api/v1/csrf")["token"]})

@@ -93,7 +93,7 @@ export function Investigation({locale,execute}:{locale: keyof typeof words;execu
         select(e.target.value)
         setReport(undefined)
         setRun('')
-        history.replaceState(null, '', location.pathname)
+        history.replaceState(null, '', location.pathname+location.search)
       }}>
         {lab.incidents.map(item => <option key={item.incident_id} value={item.incident_id}>
           {item.incident_id} · {item.title}

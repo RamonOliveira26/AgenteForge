@@ -399,6 +399,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Summary */
+        get: operations["summary_api_v1_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/prompts": {
         parameters: {
             query?: never;
@@ -509,7 +526,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Listing */
+        get: operations["listing_api_v1_runs_get"];
         put?: never;
         /** Start */
         post: operations["start_api_v1_runs_post"];
@@ -1362,6 +1380,13 @@ export interface components {
              */
             timeout_ms: number;
         };
+        /** Results */
+        Results: {
+            /** Items */
+            items: components["schemas"]["Run"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
         /** Review */
         Review: {
             args: components["schemas"]["Ticket"];
@@ -1534,6 +1559,55 @@ export interface components {
             step: string;
             /** Units */
             units: number | null;
+        };
+        /** Summary */
+        Summary: {
+            /** Amount */
+            amount: string | null;
+            /** Currency */
+            currency: string | null;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /** Estimated */
+            estimated: number;
+            /** Finished */
+            finished: number;
+            /** Measured */
+            measured: number;
+            /** Org Limit */
+            org_limit: string | null;
+            /** P95 Ms */
+            p95_ms: number | null;
+            /** Pending */
+            pending: number;
+            /** Queue */
+            queue: number;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /** Succeeded */
+            succeeded: number;
+            /**
+             * Tenant Id
+             * Format: uuid
+             */
+            tenant_id: string;
+            /** Token Limit */
+            token_limit: number | null;
+            /** Tokens */
+            tokens: number | null;
+            /** Total */
+            total: number;
+            /**
+             * Updated
+             * Format: date-time
+             */
+            updated: string;
         };
         /** Target */
         Target: {
@@ -2447,6 +2521,38 @@ export interface operations {
             };
         };
     };
+    summary_api_v1_overview_get: {
+        parameters: {
+            query: {
+                start: string;
+                end: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Summary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     lookup_api_v1_prompts_get: {
         parameters: {
             query?: {
@@ -2664,6 +2770,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Capacity"];
+                };
+            };
+        };
+    };
+    listing_api_v1_runs_get: {
+        parameters: {
+            query: {
+                start: string;
+                end: string;
+                view?: "all" | "finished" | "queue" | "waiting" | "tokens" | "spend";
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Results"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -11,6 +11,7 @@ from apps.api.approvals import approvals
 from apps.api.audit import audit_routes
 from apps.api.auth import current, routes
 from apps.api.contracts import install_contracts
+from apps.api.dashboard import dashboard
 from apps.api.guard import install_http
 from apps.api.lab import lab_routes
 from apps.api.members import LabDelivery, members
@@ -63,6 +64,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.include_router(prompts(config))
         app.include_router(versions(config))
         app.include_router(usage_routes(config))
+        app.include_router(dashboard(config))
         app.include_router(workflows(config))
         app.include_router(showcase(config))
         app.include_router(tools(config))

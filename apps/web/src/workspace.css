@@ -43,3 +43,19 @@
   .shell nav svg{width:16px}
   .shell article{padding:16px}
 }
+
+.period,.caption,.indicator span,.run-link{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.period>div{margin-right:auto}
+.period small,.caption small,.indicator small,.run-link time{display:block;color:#50627b}
+.period select,.period button{min-height:40px}
+.caption{margin-top:12px}
+.caption a{font-size:.88rem;font-weight:650;color:#135d57}
+.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:18px}
+.indicator{background:white;color:var(--ink);padding:18px 20px;text-decoration:none;border:1px solid var(--line);border-radius:12px;display:grid;gap:6px}
+.indicator:hover{border-color:var(--accent)}
+.indicator span{font-weight:610;font-size:.93rem}
+.indicator strong{font-size:clamp(1.3rem,2vw,1.85rem);letter-spacing:-.035em}
+.run-link{text-decoration:none;color:var(--ink);border-top:1px solid var(--line);padding:14px 0}
+.run-link:hover strong{text-decoration:underline}
+@media(max-width:970px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.metrics{gap:9px}.indicator{padding:12px}.indicator svg{display:none}.indicator strong{font-size:1.1rem}}
