@@ -270,6 +270,36 @@ assert db.execute("SELECT action FROM actions WHERE receipt=? ORDER BY action",(
         assert sources(current) == sources(single) and "procedure-triage-v1" in sources(single)
     print("Idempotent showcase, three scenarios, decisions and source parity passed")
 
+    paused = ask("show-cancel")
+    until(paused, "waiting_approval")
+    pending = sql(f"SELECT id||'|'||digest FROM approvals WHERE run_id='{paused}'")
+    cancel = Request(
+        base + "/api/v1/runs/" + paused + "/cancel",
+        data=b"{}",
+        headers={
+            "Cookie": cookie,
+            "Content-Type": "application/json",
+            "Origin": "http://127.0.0.1:5173",
+            "Idempotency-Key": "cancel-paused",
+            "X-CSRF-Token": get("/api/v1/csrf")["token"],
+        },
+    )
+    with urlopen(cancel, timeout=30) as result:
+        assert json.load(result)["state"] == "cancelled"
+    assert choose(pending, "approved") == 409
+    assert sql(f"SELECT count(*) FROM ticket_receipts WHERE approval_id='{pending[:36]}'") == "0"
+    assert not any(row["run_id"] == paused for row in get("/api/v1/approvals"))
+    for service in ("api", "worker", "readers"):
+        run(
+            "exec",
+            "-T",
+            service,
+            "python",
+            "-c",
+            "from pathlib import Path; assert not Path('/srv/evals').exists()",
+        )
+    print("Cancelled review, isolation from answer keys and no side effects passed")
+
 
 if __name__ == "__main__":
     from check_storage import main

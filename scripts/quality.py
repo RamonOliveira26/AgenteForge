@@ -15,7 +15,7 @@ from tracking import atomic
 WEB = Path("apps/web")
 SUITES = {1: ["scripts/check_lab.py", "scripts/check_storage.py", "scripts/check_demo.py"],
           2:["scripts/check_tenancy.py", "scripts/check_members.py"],
-          3:["scripts/check_baseline.py"],4:["scripts/check_runtime.py"]}
+          3:["scripts/check_baseline.py"],4:["scripts/check_runtime.py"],5:["scripts/check_approval.py"]}
 
 
 def run(*args: str, cwd: Path = Path(".")) -> None:

@@ -33,7 +33,7 @@ def main(pattern: str = 'identity.spec.ts') -> None:
             run("build", "api")
             run("up", "-d", "--wait", "db", "queue", "identity")
             run("run", "--rm", "migrate")
-            run("up", "-d", "--wait", "api", "worker")
+            run("up", "-d", "--wait", "api", "worker","readers","tickets")
             env["AF_LAB_API"] = "http://" + run("port", "api", "8100")
             deadline = monotonic() + 240
             while monotonic() < deadline:
