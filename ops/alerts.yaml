@@ -1,0 +1,21 @@
+services:
+  prometheus:
+    tmpfs: ["/tmp:mode=1777,size=32m"]
+    volumes:
+      - ./ops/alerts/server.yaml:/etc/prometheus/main.yaml:ro
+      - ./ops/alerts:/etc/agentforge:ro
+  receiver:
+    image: agentforge-lab:dev
+    command: [uvicorn,apps.worker.receiver:app,--host,0.0.0.0,--port,"9412",--no-access-log]
+    networks: [metrics]
+    read_only: true
+    cap_drop: [ALL]
+  alertmanager:
+    image: prom/alertmanager@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
+    networks: [metrics]
+    volumes:
+      - ./ops/alerts/manager.yaml:/etc/alertmanager/alertmanager.yml:ro
+    command: ["--config.file=/etc/alertmanager/alertmanager.yml","--storage.path=/alertmanager","--cluster.listen-address="]
+    tmpfs: ["/alertmanager:uid=65534,gid=65534"]
+    read_only: true
+    cap_drop: [ALL]

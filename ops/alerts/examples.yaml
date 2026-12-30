@@ -1,0 +1,74 @@
+rule_files: [/etc/agentforge/rules.yaml]
+evaluation_interval: 15s
+tests:
+  - interval: 15s
+    input_series:
+      - series: 'af_oldest_queued_seconds'
+        values: '200+0x12'
+      - series: 'af_http_seconds_count{outcome="server_error"}'
+        values: '0+2x12'
+      - series: 'af_http_seconds_count{outcome="ok"}'
+        values: '0+98x12'
+      - series: 'af_model_seconds_count{outcome="error"}'
+        values: '0+2x12'
+      - series: 'af_token_utilization_ratio'
+        values: '0.94+0x12'
+      - series: 'up{job="api"}'
+        values: '0+0x12'
+      - series: 'up{job="worker"}'
+        values: '1+0x12'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: QueueStalled
+        exp_alerts:
+          - exp_labels:
+              service: worker
+              severity: critical
+            exp_annotations:
+              action: "Check worker leases and Redis health before restarting an idempotent consumer."
+              runbook: docs/operations/alerts.md#queuestalled
+      - eval_time: 2m
+        alertname: HttpBudget
+        exp_alerts:
+          - exp_labels:
+              service: api
+              severity: critical
+            exp_annotations:
+              action: "Inspect recent changes and roll back the faulty deployment."
+              runbook: docs/operations/alerts.md#httpbudget
+      - eval_time: 2m
+        alertname: ProviderDown
+        exp_alerts:
+          - exp_labels:
+              service: worker
+              severity: critical
+            exp_annotations:
+              action: "Check provider readiness and circuit state. Keep paid fallback disabled."
+              runbook: docs/operations/alerts.md#providerdown
+      - eval_time: 2m
+        alertname: TokenBudget
+        exp_alerts:
+          - exp_labels:
+              service: worker
+              severity: warning
+            exp_annotations:
+              action: "Review quotas and measured tokens. Pause admission if necessary."
+              runbook: docs/operations/alerts.md#tokenbudget
+      - eval_time: 2m
+        alertname: TelemetryUnavailable
+        exp_alerts:
+          - exp_labels:
+              service: telemetry
+              severity: critical
+            exp_annotations:
+              action: "Inspect the private scrape network and exporter process."
+              runbook: docs/operations/alerts.md#telemetryunavailable
+      - eval_time: 2m
+        alertname: BackupFailed
+        exp_alerts:
+          - exp_labels:
+              service: storage
+              severity: critical
+            exp_annotations:
+              action: "Check backup job and storage. Perform an isolated recovery and block promotion."
+              runbook: docs/operations/alerts.md#backupfailed

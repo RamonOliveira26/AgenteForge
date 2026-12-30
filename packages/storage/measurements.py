@@ -21,6 +21,12 @@ class Ledger:
             """).fetchone()
             if not row:
                 return
+            utilization=conn.execute("""
+                SELECT coalesce(sum(quantity),0)::float / token_limit AS ratio FROM budgets b
+                LEFT JOIN usage_entries u ON u.tenant_id=b.tenant_id AND u.kind IN ('input','output')
+                  AND u.created_at>=date_trunc('day',now(),'UTC')
+                GROUP BY b.token_limit
+            """).fetchone()
             terminal = conn.execute("""SELECT state,count(*) AS n FROM runs
               WHERE state IN ('succeeded','failed','expired','cancelled') GROUP BY state""").fetchall()
             spend = conn.execute("""
@@ -50,6 +56,8 @@ class Ledger:
         for item in terminal:
             finished.add_metric([item["state"]], item["n"])
         yield finished
+        if utilization:
+            yield GaugeMetricFamily("af_token_utilization_ratio","Daily lab token ratio",value=utilization["ratio"])
         tokens = CounterMetricFamily("af_tokens", "Tokens from ledger", labels=["measurement"])
         for item in spend:
             tokens.add_metric([item["measurement"]], float(item["tokens"]))

@@ -1,0 +1,58 @@
+groups:
+  - name: lab
+    interval: 15s
+    rules:
+      - alert: QueueStalled
+        expr: 'min_over_time(af_oldest_queued_seconds[2m]) > 120'
+        for: 1m
+        labels:
+          severity: critical
+          service: worker
+        annotations:
+          action: "Check worker leases and Redis health before restarting an idempotent consumer."
+          runbook: docs/operations/alerts.md#queuestalled
+      - alert: HttpBudget
+        expr: '(sum(rate(af_http_seconds_count{outcome="server_error"}[2m])) / sum(rate(af_http_seconds_count[2m])) > 0.01) and (sum(rate(af_http_seconds_count{outcome="server_error"}[30m])) / sum(rate(af_http_seconds_count[30m])) > 0.01)'
+        for: 1m
+        labels:
+          severity: critical
+          service: api
+        annotations:
+          action: "Inspect recent changes and roll back the faulty deployment."
+          runbook: docs/operations/alerts.md#httpbudget
+      - alert: ProviderDown
+        expr: 'sum(increase(af_model_seconds_count{outcome="error"}[5m])) >= 3'
+        for: 1m
+        labels:
+          severity: critical
+          service: worker
+        annotations:
+          action: "Check provider readiness and circuit state. Keep paid fallback disabled."
+          runbook: docs/operations/alerts.md#providerdown
+      - alert: TokenBudget
+        expr: 'af_token_utilization_ratio > 0.9'
+        for: 1m
+        labels:
+          severity: warning
+          service: worker
+        annotations:
+          action: "Review quotas and measured tokens. Pause admission if necessary."
+          runbook: docs/operations/alerts.md#tokenbudget
+      - alert: TelemetryUnavailable
+        expr: '(min(up{job=~"api|worker"}) < 1) or (count(up{job=~"api|worker"}) < 2) or absent(up{job=~"api|worker"})'
+        for: 1m
+        labels:
+          severity: critical
+          service: telemetry
+        annotations:
+          action: "Inspect the private scrape network and exporter process."
+          runbook: docs/operations/alerts.md#telemetryunavailable
+      - alert: BackupFailed
+        expr: '(af_backup_success == 0) or (time()-af_backup_last_success_seconds > 900) or absent(af_backup_last_success_seconds)'
+        for: 1m
+        labels:
+          severity: critical
+          service: storage
+        annotations:
+          action: "Check backup job and storage. Perform an isolated recovery and block promotion."
+          runbook: docs/operations/alerts.md#backupfailed

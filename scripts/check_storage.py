@@ -265,7 +265,7 @@ for _ in range(2):
     print("Two API replicas, reconnection, expired cursor and revocation on an open stream passed")
 
 
-def main(baseline: bool=False,runtime: bool=False,approval: bool=False,tracing:bool=False,metrics:bool=False,boards:bool=False) -> None:
+def main(baseline: bool=False,runtime: bool=False,approval: bool=False,tracing:bool=False,metrics:bool=False,boards:bool=False,alerts:bool=False) -> None:
     project = "af-db-" + secrets.token_hex(6)
     with TemporaryDirectory() as folder:
         path = Path(folder) / "lab.env"
@@ -286,7 +286,8 @@ def main(baseline: bool=False,runtime: bool=False,approval: bool=False,tracing:b
         def run(*args: str) -> str:
             result = subprocess.run(["docker", "compose", "-p", project, "-f", "compose.yaml","-f","ops/identity.yaml",
                                      *(["-f","ops/tracing.yaml"] if tracing else []),
-                                     *(["-f","ops/metrics.yaml"] if metrics else []),
+                                     *(["-f","ops/metrics.yaml"] if metrics or alerts else []),
+                                     *(["-f","ops/alerts.yaml"] if alerts else []),
                                      *(["-f","ops/dashboards.yaml"] if boards else []),
                                      "--env-file", str(path), *args], env=env, check=True,
                                     stdout=subprocess.PIPE, text=True)
@@ -323,6 +324,10 @@ def main(baseline: bool=False,runtime: bool=False,approval: bool=False,tracing:b
             if boards:
                 from check_dashboards import verify_boards
                 verify_boards(base,cookie,get,run,password)
+                return
+            if alerts:
+                from check_alerts import verify_notifications
+                verify_notifications(run)
                 return
             if metrics:
                 from check_metrics import verify_metrics
