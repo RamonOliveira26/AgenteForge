@@ -3166,6 +3166,57 @@
         "summary": "Report"
       }
     },
+    "/api/v1/runs/{run_id}/stream": {
+      "get": {
+        "operationId": "follow_api_v1_runs__run_id__stream_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "last-event-id",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "exclusiveMaximum": 9223372036854775808,
+              "minimum": 0,
+              "title": "Last-Event-Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {}
+            },
+            "description": "Successful Response"
+          },
+          "410": {
+            "description": "Cursor expired"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Follow"
+      }
+    },
     "/api/v1/runs/{run_id}/usage": {
       "get": {
         "operationId": "usage_api_v1_runs__run_id__usage_get",

@@ -14,6 +14,7 @@ from apps.api.guard import install_http
 from apps.api.lab import lab_routes
 from apps.api.members import LabDelivery, members
 from apps.api.prompts import prompts
+from apps.api.streams import stream_routes
 from apps.api.usage import usage_routes
 from apps.api.versions import versions
 from apps.api.workflows import workflows
@@ -67,6 +68,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if not current(config, request).authenticated:
                 raise HTTPException(401)
 
+        app.include_router(stream_routes(config),dependencies=[Depends(signed_in)])
         app.include_router(lab_routes(config), dependencies=[Depends(signed_in)])
 
     @app.get("/healthz")

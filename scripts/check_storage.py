@@ -132,6 +132,40 @@ except LostLease:
         AND kind IN ('cancelled','succeeded')""")=="1"
     assert sql("SELECT count(*) FROM reservations WHERE state!='settled'")=="0"
     print("Queue expiration, cancellation race, permanent failure, capacity and timeouts passed")
+    run("up","-d","--wait","--scale","api=2","api")
+    replica="http://"+run("port","--index","2","api","8100")
+    assert replica!=base
+
+    def subscribe(url: str,route: str,cursor: int=0) -> Any:
+        return urlopen(Request(url+route+"/stream",headers={"Cookie":cookie,
+                       "Last-Event-ID":str(cursor)}),timeout=30)
+
+    with subscribe(base,team) as stream:
+        assert stream.headers.get_content_type()=="text/event-stream"
+        first=[]
+        for line in stream:
+            if line.startswith(b"id:"):
+                first.append(int(line[3:]))
+                if len(first)==2:
+                    break
+    assert first==[1,2]
+    with subscribe(replica,team,2) as stream:
+        tail=[int(line[3:]) for line in stream if line.startswith(b"id:")]
+    assert first+tail==[r["sequence"] for r in get(team+"/events")["items"]]
+    sql(f"DELETE FROM events WHERE run_id='{UUID(team.rsplit('/',1)[1])}' AND sequence=1")
+    try:
+        subscribe(replica,team)
+    except HTTPError as err:
+        assert err.code==410
+    else:
+        raise AssertionError("Cursor outside retention")
+    live=admit_control(9)
+    with subscribe(replica,f"/api/v1/runs/{live}") as stream:
+        assert stream.readline().startswith(b"id: 1")
+        sql(f"""UPDATE memberships SET status='disabled' WHERE user_id=(
+            SELECT requested_by FROM runs WHERE id='{live}')""")
+        assert b"event: closed" in stream.read()
+    print("Two API replicas, reconnection, expired cursor and revocation on an open stream passed")
 
 
 def main(baseline: bool=False) -> None:

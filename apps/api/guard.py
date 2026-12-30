@@ -79,5 +79,5 @@ def install_http(app: FastAPI, config: Settings) -> None:
 
     app.add_middleware(CORSMiddleware, allow_origins=[ORIGIN],allow_credentials=True,
                        allow_methods=["GET","POST","PUT","PATCH","DELETE"],
-                       allow_headers=["Content-Type","X-CSRF-Token","Idempotency-Key","X-Correlation-ID"])
+                       allow_headers=["Content-Type","X-CSRF-Token","Idempotency-Key","X-Correlation-ID","Last-Event-ID"])
     app.add_middleware(TrustedHostMiddleware,allowed_hosts=["127.0.0.1","localhost"] + ([] if config.database_url and config.profile != "test" else ["testserver"]))
