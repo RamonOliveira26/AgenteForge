@@ -18,7 +18,10 @@ SUITES = {1: ["scripts/check_lab.py", "scripts/check_storage.py", "scripts/check
           3:["scripts/check_baseline.py"],4:["scripts/check_runtime.py"],5:["scripts/check_approval.py"],6:["scripts/check_firefox.py"],
           7:["scripts/check_trace.py","scripts/check_metrics.py","scripts/check_dashboards.py",
              "scripts/check_fixtures.py","scripts/check_scores.py","scripts/check_benchmark.py",
-             "scripts/check_monitor.py","scripts/check_agentops.py"]}
+             "scripts/check_monitor.py","scripts/check_agentops.py"],
+          8:["scripts/check_risk.py","scripts/check_retention.py","scripts/check_migrations.py",
+             "scripts/check_recovery.py","scripts/check_chaos.py","scripts/check_rotation.py",
+             "scripts/check_gate.py"]}
 
 
 def run(*args: str, cwd: Path = Path(".")) -> None:
@@ -81,6 +84,9 @@ def main() -> None:
                 run("uv","run","--no-sync","python","-m","evals.benchmark",*args)
             except subprocess.CalledProcessError as exc:
                 raise SystemExit(exc.returncode) from None
+        case ["readiness"]:
+            command = ["uv", "run", "--no-sync", "python", "-m", "scripts.readiness"]
+            raise SystemExit(subprocess.run(command, check=False).returncode)
         case ["setup"]:
             setup()
             run("uv", "sync", "--locked", "--no-install-workspace")
@@ -94,7 +100,10 @@ def main() -> None:
             started = datetime.now(UTC).isoformat()
             check()
             for path in suites:
-                run(sys.executable, path)
+                if path=="scripts/check_recovery.py":
+                    run("uv","run","--no-sync","python",path)
+                else:
+                    run(sys.executable, path)
             atomic(Path(f".agentforge/phase-{phase}.json"), {
                 "phase": int(phase), "started_at": started,
                 "completed_at": datetime.now(UTC).isoformat(), "suites": suites,

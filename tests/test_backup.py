@@ -1,10 +1,27 @@
+import json
 import secrets
 from datetime import UTC, datetime, timedelta
+from ipaddress import ip_network
 from pathlib import Path
 
 import pytest
 from backup import PARTS, pack, rotate, unpack
+from check_recovery import recovery_compose
 from cryptography.exceptions import InvalidTag
+
+
+def test_restore_without_edge_network(tmp_path: Path) -> None:
+    path = tmp_path / "restore.json"
+    recovery_compose(path)
+    spec = json.loads(path.read_bytes())
+    assert set(spec["networks"]) == {"lab", "evidence", "actions"}
+    assert all(net["internal"] for net in spec["networks"].values())
+    blocks = [ip_network(net["ipam"]["config"][0]["subnet"]) for net in spec["networks"].values()]
+    assert all(block.is_private and block.prefixlen == 28 for block in blocks)
+    assert len(set(blocks)) == 3
+    assert "api" not in spec["services"]
+    assert all(not service.get("ports") for service in spec["services"].values())
+    assert "${APP_PASSWORD" in spec["services"]["worker"]["environment"]["AF_DATABASE_URL"]
 
 
 def test_sealed_set(tmp_path: Path) -> None:

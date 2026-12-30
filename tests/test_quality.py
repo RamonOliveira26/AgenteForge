@@ -9,7 +9,8 @@ def test_defined_suites() -> None:
     with pytest.raises(ValueError):
         suites_for(11)
     with pytest.raises(ValueError, match="Missing suites"):
-        suites_for(8)
+        suites_for(9)
+    assert set(suites_for(7)) < set(suites_for(8))
     assert set(suites_for(6)) < set(suites_for(7))
     assert set(suites_for(5)) < set(suites_for(6))
     assert set(suites_for(4)) < set(suites_for(5))

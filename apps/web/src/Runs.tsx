@@ -95,7 +95,9 @@ function Trace({locale,access,id,action,busy,changed}:ViewProps&{id:string;actio
     let latest=0
     let timer=0
     let stream:EventSource|undefined
+    let finished=false
     async function sync(){
+      if(!navigator.onLine||abort.signal.aborted)return
       const version=++latest
       try{
         const snapshot=await result(client.GET('/api/v1/runs/{run_id}',request))
@@ -107,25 +109,47 @@ function Trace({locale,access,id,action,busy,changed}:ViewProps&{id:string;actio
         current(snapshot);detailsFor(info);display(output);publish(history.items);ledger(costs.items)
         changed(snapshot.id+'-'+snapshot.version)
         fail(false);reconnect(false)
-        if(terminal.includes(snapshot.state))stream?.close()
+        if(terminal.includes(snapshot.state)){finished=true;stream?.close()}
       }catch(e){
         if(latest!==version||abort.signal.aborted)return
         if(e instanceof Error&&['401','403','404','409','422'].includes(e.message)){
-          current(undefined);display(undefined);publish([]);fail(true);stream?.close()
+          finished=true;current(undefined);display(undefined);publish([]);fail(true);stream?.close()
         }else{
           reconnect(true);timer=window.setTimeout(sync,3000)
         }
       }
     }
     const schedule=()=>{clearTimeout(timer);timer=window.setTimeout(sync,180)}
-    stream=new EventSource('/api/v1/runs/'+encodeURIComponent(id)+'/stream')
-    stream.addEventListener('run',schedule)
-    stream.addEventListener('end',()=>{stream?.close();schedule()})
-    stream.addEventListener('closed',()=>{stream?.close();schedule()})
-    stream.onerror=()=>{reconnect(true);schedule()}
-    window.addEventListener('online',schedule);window.addEventListener('focus',schedule)
-    void sync()
-    return ()=>{abort.abort();clearTimeout(timer);stream?.close();window.removeEventListener('online',schedule);window.removeEventListener('focus',schedule)}
+    const disconnect=()=>{
+      ++latest
+      clearTimeout(timer)
+      stream?.close()
+      stream=undefined
+      reconnect(true)
+    }
+    const connect=()=>{
+      if(!navigator.onLine){disconnect();return}
+      if(!finished&&(!stream||stream.readyState===EventSource.CLOSED)){
+        const source=new EventSource('/api/v1/runs/'+encodeURIComponent(id)+'/stream')
+        stream=source
+        source.addEventListener('run',schedule)
+        const end=()=>{source.close();if(source===stream)schedule()}
+        source.addEventListener('end',end)
+        source.addEventListener('closed',end)
+        source.onerror=()=>{if(source===stream){reconnect(true);schedule()}}
+      }
+      void sync()
+    }
+    window.addEventListener('offline',disconnect)
+    window.addEventListener('online',connect)
+    window.addEventListener('focus',schedule)
+    connect()
+    return ()=>{
+      abort.abort();clearTimeout(timer);stream?.close()
+      window.removeEventListener('offline',disconnect)
+      window.removeEventListener('online',connect)
+      window.removeEventListener('focus',schedule)
+    }
   },[id])
   if(error)return <p role="alert">{pt?'Execução indisponível.':'Run unavailable.'}</p>
   const paid=usage.filter(row=>row.amount!==null)

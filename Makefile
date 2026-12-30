@@ -40,6 +40,10 @@ smoke:
 supply-chain:
 	$(PYTHON) scripts/supply.py $(SUPPLY_ARGS)
 
+.PHONY: readiness
+readiness:
+	$(PYTHON) scripts/quality.py readiness
+
 .PHONY: verify-agentops
 verify-agentops:
 	$(PYTHON) scripts/check_agentops.py

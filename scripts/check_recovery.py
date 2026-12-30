@@ -8,6 +8,7 @@ import subprocess
 from collections.abc import Callable
 from datetime import UTC, datetime
 from hashlib import sha256
+from importlib import import_module
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import monotonic, sleep
@@ -16,6 +17,33 @@ from uuid import UUID
 from backup import pack, unpack
 from lab import setup
 from tracking import atomic
+
+
+def recovery_compose(destination: Path) -> None:
+    """Prepare a private service subset, retaining the original Compose substitutions."""
+    spec = import_module("yaml").safe_load(Path("compose.yaml").read_text(encoding="utf8"))
+    roles = ("db", "queue", "migrate", "worker", "readers", "tickets")
+    services = {role: spec["services"][role] for role in roles}
+    networks = {key: spec["networks"][key] for key in ("lab", "evidence", "actions")}
+    if not all(net.get("internal") is True for net in networks.values()):
+        raise ValueError("Recovery requires internal networks")
+    # A second project cannot depend on spare Docker default address pools.
+    # Keep the three boundaries separate. Docker refuses overlapping assignments.
+    group = f"10.{secrets.randbelow(254) + 1}.{secrets.randbelow(256)}"
+    for index, network in enumerate(networks.values()):
+        network["ipam"] = {"config": [{"subnet": f"{group}.{index * 16}/28"}]}
+    for service in services.values():
+        if (
+            service.get("ports")
+            or not service.get("networks")
+            or set(service["networks"]) - set(networks)
+        ):
+            raise ValueError("Unexpected recovery endpoint")
+    destination.write_text(
+        json.dumps({"services": services, "networks": networks, "volumes": spec["volumes"]}),
+        encoding="utf8",
+    )
+
 
 SQLITE_COPY = """
 import base64,sqlite3
@@ -134,6 +162,8 @@ with psycopg.connect(os.environ['AF_DATABASE_URL'],row_factory=dict_row) as conn
         )
         trial = "af-restore-" + secrets.token_hex(8)
         path = root / "isolated.env"
+        compose = root / "restore.json"
+        recovery_compose(compose)
         setup(path)
         env = {
             k: v
@@ -157,8 +187,10 @@ with psycopg.connect(os.environ['AF_DATABASE_URL'],row_factory=dict_row) as conn
                 str(path),
                 "-p",
                 trial,
+                "--project-directory",
+                str(Path.cwd()),
                 "-f",
-                "compose.yaml",
+                str(compose),
                 *args,
             ]
             result = subprocess.run(
