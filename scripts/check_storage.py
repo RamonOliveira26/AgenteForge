@@ -46,6 +46,8 @@ def main() -> None:
                 WHERE 'Admin'=ANY(roles) AND status='active'
             """)
             assert admins == "2"
+            assert run("exec","-T","db","psql","-U","forge","-Atc",
+                       "SELECT count(*) FROM retention_policies") == "2"
             base = "http://" + run("port", "api", "8100")
             discovery = get("/api/v1/lab")
             assert len(discovery["incidents"]) == 3

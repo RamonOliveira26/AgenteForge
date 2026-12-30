@@ -19,6 +19,7 @@ with engine.begin() as conn:
     pid = conn.execute(text("SELECT pg_backend_pid()")).scalar_one()
     assert not conn.execute(read).all()
     conn.execute(scope, {"id": str(a)})
+    assert conn.execute(text("SELECT tenant_id FROM retention_policies")).scalar_one() == a
     first = conn.execute(read).scalar_one()
     assert first != "Boreal only"
     assert not conn.execute(text("SELECT * FROM memberships WHERE tenant_id=:b"), {"b": b}).all()
