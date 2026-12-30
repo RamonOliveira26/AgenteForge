@@ -22,7 +22,7 @@ const words = {
   }
 }
 
-export function Investigation({locale}:{locale: keyof typeof words}) {
+export function Investigation({locale,execute}:{locale: keyof typeof words;execute:boolean}) {
   const t = words[locale]
   const [empty, setEmpty] = useState(false)
   const [lab, setLab] = useState<Lab>()
@@ -99,7 +99,7 @@ export function Investigation({locale}:{locale: keyof typeof words}) {
           {item.incident_id} · {item.title}
         </option>)}
       </select>
-      <button disabled={busy || !selected} onClick={start}>{t.start}</button>
+      {execute && <button disabled={busy || !selected} onClick={start}>{t.start}</button>}
     </div>
     <div aria-live="polite">
       {busy && <p>{t.pending}</p>}

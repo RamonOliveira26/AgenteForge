@@ -12,11 +12,18 @@ from apps.api.auth import ISSUER, ORIGIN, digest
 from apps.api.contracts import Contract
 from apps.api.mutations import claim
 from apps.api.permissions import authorize
+from packages.core.policy import GRANTS
 from packages.core.runtime import Settings
 from packages.storage.lab import connect
 from packages.storage.scope import local_scope
 
 Role = Literal["Admin","Builder","Operator","Approver","Auditor","Viewer"]
+
+
+class Workspace(Contract):
+    tenant_id: UUID
+    user_id: UUID
+    permissions: list[str]
 
 
 class Invitation(Contract):
@@ -56,6 +63,13 @@ def members(config: Settings, delivery: Delivery) -> APIRouter:
     router = APIRouter(prefix="/api/v1")
     if not config.lab_oidc or config.profile != "lab":
         raise ValueError("Local identity required")
+
+    @router.get("/workspace")
+    def workspace(request: Request) -> Workspace:
+        with local_scope(config) as conn:
+            actor = authorize(conn,config,request,"read")
+            permissions = sorted({p for role in actor.roles for p in GRANTS.get(role, frozenset())})
+            return Workspace(tenant_id=actor.tenant_id,user_id=actor.user_id,permissions=permissions)
 
     @router.get("/organizations")
     def organizations(request: Request) -> list[dict[str, str]]:

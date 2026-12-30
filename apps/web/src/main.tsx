@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { client, readVersion } from './client'
 import './style.css'
-import { Organizations } from './Organizations'
+import { Workspace } from './Organizations'
+import './workspace.css'
 
 const labels = {
   'pt-BR': {
@@ -48,15 +49,17 @@ function App() {
     }).catch(() => { if (active) setState('error') })
     return () => { active = false }
   }, [attempt])
+  const language = <select aria-label={t.locale} value={locale}
+        onChange={event => setLocale(event.target.value === 'en' ? 'en' : 'pt-BR')}>
+        <option value="pt-BR">Português</option><option value="en">English</option>
+      </select>
+  if(access==='signed') return <Workspace locale={locale} logout={logout} version={version} language={language}/>
   return <>
     <header><div className="wrap">
       <a className="brand" href="/"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
         <path d="M2 24 13 4h3l10 20h-6l-6-12-6 12zM11 24l3-6 3 6z" fill="currentColor"/>
       </svg>AgentForge</a>
-      <select aria-label={t.locale} value={locale}
-        onChange={event => setLocale(event.target.value === 'en' ? 'en' : 'pt-BR')}>
-        <option value="pt-BR">Português</option><option value="en">English</option>
-      </select>
+      {language}
     </div></header>
     <main className="wrap">
       <p className="env">{t.env}</p>
@@ -72,7 +75,6 @@ function App() {
       </section>
       {access === 'guest' && <article><a href="/api/v1/auth/login">{locale === 'en' ? 'Sign in' : 'Entrar'}</a></article>}
       {access === 'failure' && <p role="alert">{t.error}</p>}
-      {access === 'signed' && <Organizations locale={locale} logout={logout}/>}
     </main>
   </>
 }

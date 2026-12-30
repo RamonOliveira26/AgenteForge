@@ -1,0 +1,45 @@
+.shell{display:grid;grid-template-columns:238px minmax(0,1fr);min-height:100dvh;background:#f5f6f9;--accent:#126354;--ink:#172239;--line:#dce0e9;color:var(--ink)}
+.shell aside{background:#142337;color:#dae2ed;padding:25px 15px;display:flex;flex-direction:column;gap:36px}
+.shell .brand{color:#fff;font-size:1.3rem;margin-left:11px}
+.shell .brand svg{color:#78e5c0}
+.shell nav{display:grid;gap:5px}
+.shell nav a{display:flex;align-items:center;gap:13px;padding:12px;font-weight:550;min-height:46px;color:inherit;border-radius:8px;text-decoration:none;font-size:.94rem}
+.shell nav svg{width:19px;stroke:currentColor;stroke-width:1.75;fill:none;stroke-linejoin:round;stroke-linecap:round}
+.shell nav [aria-current],.shell nav a:hover{background:#284051;color:white}
+.shell nav [aria-current] svg{stroke:#8deacb}
+.shell aside footer{margin:auto 11px 0;color:#becbdd;font-size:.8rem}
+.shell kbd{font-size:.72rem;visibility:hidden;margin-left:auto}
+.shell nav a:hover kbd,.shell nav a:focus-visible kbd{visibility:visible}
+.shell aside :focus-visible{outline-color:#98e5cf}
+.surface{min-width:0}
+.shell header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px clamp(14px,3.2vw,54px);background:white}
+.shell header select,.shell header button{background:white;border:1px solid var(--line);color:var(--ink);max-width:100%}
+.shell header button:hover{background:var(--ink);color:white}
+.shell header select:first-child{font-weight:700}
+.profile{margin-right:auto;font-size:.84rem;font-weight:550;color:#475b71}
+.shell main{padding:clamp(20px,3.4vw,54px);max-width:1500px;margin:auto;overflow-wrap:anywhere}
+.shell main:focus{outline:none}
+.shell h1{font-size:clamp(1.8rem,3vw,2.35rem);margin:0 0 24px;line-height:1.18}
+.shell article,.empty{background:white;border:1px solid var(--line);border-radius:14px;padding:clamp(18px,2.6vw,36px);margin-top:20px}
+.shell article h2{font-size:1.36rem}
+.shell .controls{align-items:center}
+.shell .controls button{padding-inline:24px}
+.shell .controls button:hover{background:#183745}
+.jump{position:absolute;left:12px;top:-100px;background:white;color:#162e49;padding:14px;z-index:5}
+.jump:focus{top:12px}
+@media(max-width:980px){
+  .shell{display:block}
+  .shell aside{padding:15px;gap:15px}
+  .shell aside footer,.shell kbd{display:none}
+  .shell nav{display:flex;flex-wrap:wrap;gap:4px}
+  .shell nav a{gap:8px;font-size:.86rem;padding:8px 12px}
+}
+@media(max-width:560px){
+  .shell aside{padding:14px 10px;gap:12px}
+  .shell header{gap:8px}
+  .shell select{padding:6px}
+  .shell .profile{order:4;width:100%}
+  .shell nav a{padding:7px;gap:6px;font-size:.82rem;flex:1 0 42%}
+  .shell nav svg{width:16px}
+  .shell article{padding:16px}
+}
