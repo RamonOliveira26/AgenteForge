@@ -1,0 +1,84 @@
+"""Redis is a delivery hint. PostgreSQL commits the result and deduplication record."""
+
+from collections.abc import Callable
+from typing import Any
+from uuid import UUID
+
+from redis import Redis
+from redis.exceptions import ResponseError
+
+from packages.core.runtime import Settings
+from packages.storage.scope import local_scope
+
+GROUP = "workers"
+
+
+def publish(config: Settings, queue: Redis, after_send: Callable[[], None] | None = None) -> int:
+    with local_scope(config) as conn:
+        jobs = conn.execute("""
+            SELECT tenant_id,run_id,generation FROM outbox
+            WHERE complete_at IS NULL AND (sent_at IS NULL OR sent_at<now()-interval '60 seconds')
+            ORDER BY created_at,run_id LIMIT 16 FOR UPDATE SKIP LOCKED
+        """).fetchall()
+        for job in jobs:
+            channel = f"af:{job['tenant_id']}:runs"
+            queue.xadd(channel, {"run": str(job["run_id"]), "generation": str(job["generation"])})
+            if after_send:
+                after_send()
+            conn.execute(
+                """
+                UPDATE outbox SET sent_at=now() WHERE tenant_id=%s AND run_id=%s AND generation=%s
+            """,
+                (job["tenant_id"], job["run_id"], job["generation"]),
+            )
+        return len(jobs)
+
+
+def group(queue: Redis, stream: str) -> None:
+    try:
+        queue.xgroup_create(stream, GROUP, id="0", mkstream=True)
+    except ResponseError as exc:
+        if not str(exc).startswith("BUSYGROUP"):
+            raise
+
+
+def deliver(
+    queue: Redis,
+    stream: str,
+    entry: str,
+    fields: dict[str, str],
+    consume: Callable[[UUID, int], bool],
+) -> None:
+    try:
+        run = UUID(fields["run"])
+        generation = int(fields["generation"])
+        if generation < 1 or generation > 2147483647:
+            raise ValueError
+    except (ValueError, KeyError, TypeError):
+        queue.xadd(stream + ":dead", {"message": entry, "reason": "invalid_envelope"})
+    else:
+        if not consume(run, generation):
+            return
+    queue.xack(stream, GROUP, entry)
+
+
+def poll(config: Settings, consumer: str, consume: Callable[[UUID, int], bool]) -> None:
+    if not config.redis_url:
+        raise RuntimeError("Queue missing")
+    with local_scope(config) as conn:
+        row = conn.execute("SELECT current_setting('agentforge.tenant_id') AS org").fetchone()
+        if not row:
+            return
+        stream = f"af:{row['org']}:runs"
+    with Redis.from_url(
+        config.redis_url.get_secret_value(),
+        decode_responses=True,
+        socket_timeout=3,
+        socket_connect_timeout=2,
+    ) as queue:
+        publish(config, queue)
+        group(queue, stream)
+        messages: Any = queue.xreadgroup(GROUP, consumer, {stream: ">"}, count=1)
+        for _, batch in messages:
+            for entry, fields in batch:
+                deliver(queue, stream, entry, fields, consume)

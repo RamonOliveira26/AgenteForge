@@ -1,8 +1,12 @@
 """Lab only. One transaction owns selection, decisions and completion."""
+from uuid import UUID, uuid4
+
 from psycopg.errors import UndefinedTable
 from psycopg.types.json import Jsonb
+from redis.exceptions import RedisError
 
 from apps.worker.baseline import investigate
+from apps.worker.delivery import poll
 from packages.core.execution import Payload, compile_plan
 from packages.core.graph import Graph, Node
 from packages.core.investigation import Report, Source
@@ -12,18 +16,24 @@ from packages.models.base import GenerationError
 from packages.storage.checkpoints import checkpoint_scope
 from packages.storage.scope import local_scope
 
+CONSUMER=uuid4().hex
 
-def consume(config: Settings) -> bool:
+
+def consume(config: Settings,run_id: UUID,generation: int) -> bool:
     with local_scope(config) as conn:
         run = conn.execute("""
             SELECT r.id, r.tenant_id, r.requested_by, i.sources FROM runs r
             JOIN incidents i USING (tenant_id, incident_id)
             JOIN organizations o ON o.id=r.tenant_id
-            WHERE r.state='queued' AND o.name='Aurora'
-            ORDER BY r.created_at,r.id LIMIT 1 FOR NO KEY UPDATE OF r SKIP LOCKED
-        """).fetchone()
+            JOIN outbox b ON b.run_id=r.id AND b.tenant_id=r.tenant_id
+            WHERE r.state='queued' AND r.id=%s AND r.version=%s
+            AND b.generation=r.version AND b.complete_at IS NULL
+            FOR NO KEY UPDATE OF r
+        """,(run_id,generation)).fetchone()
         if not run:
-            return False
+            return True
+        conn.execute("UPDATE outbox SET complete_at=now() WHERE run_id=%s AND generation=%s",
+                     (run_id,generation))
         key = (run["tenant_id"], run["id"])
         membership = conn.execute("""
             SELECT m.roles FROM memberships m JOIN users u ON u.id=m.user_id
@@ -83,7 +93,7 @@ def tick(config: Settings) -> bool:
         return False
     if config.profile == "lab" and config.local_demo:
         try:
-            consume(config)
-        except UndefinedTable:
+            poll(config,CONSUMER,lambda job,seq: consume(config,job,seq))
+        except (UndefinedTable,RedisError):
             return False
     return True

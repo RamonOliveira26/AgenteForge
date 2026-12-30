@@ -46,8 +46,12 @@ def test_local_wire() -> None:
         result = adapter.generate(request)
         assert result.parsed == {} and result.done.usage == Usage(9, 2)
         assert result.done.model == "lab@" + DIGEST
-        last = list(adapter.stream(request))[-1]
+        # Streaming starts an independent HTTP generation with its own deadline.
+        streamed = Request("json", "[]", "lab", monotonic() + 20, limit=40)
+        last = list(adapter.stream(streamed))[-1]
         assert isinstance(last, Result) and last.done == result.done
+        with pytest.raises(GenerationError, match="timeout"):
+            adapter.generate(Request("json", "[]", "lab", monotonic() - 1, limit=40))
         with pytest.raises(GenerationError, match="policy"):
             Ollama("lab", "b" * 64, endpoint=url).probe()
 

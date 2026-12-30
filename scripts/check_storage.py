@@ -164,6 +164,31 @@ def main(baseline: bool=False) -> None:
             assert get(location) == snapshot
             assert get("/api/v1/incidents/INC-001") == case
             print("Migration, double seed, admission and API restart passed")
+            assert run("exec","-T","db","psql","-U","forge","-Atc",
+                       "SELECT count(*) FROM outbox WHERE sent_at IS NULL")=="1"
+            run("stop","queue")
+            run("exec","-T","api","python","-c","""
+from apps.worker.investigation import tick
+from packages.core.runtime import Settings
+assert not tick(Settings())
+""")
+            run("up","-d","--wait","queue")
+            run("exec","-T","api","python","-c","""
+from apps.worker.delivery import publish
+from packages.core.runtime import Settings
+from redis import Redis
+config=Settings()
+def crash():
+    raise InterruptedError
+with Redis.from_url(config.redis_url.get_secret_value()) as queue:
+    try:
+        publish(config,queue,crash)
+    except InterruptedError:
+        pass
+    else:
+        raise RuntimeError('Failed to simulate crash')
+    assert publish(config,queue)==1
+""")
             run("exec", "-T", "db", "psql", "-U", "forge", "-c", f"""
                 UPDATE memberships SET status='disabled' WHERE user_id IN
                 (SELECT id FROM users WHERE subject='{account}')
@@ -185,6 +210,16 @@ assert tick(Settings())
             """)
             assert outcome == "cancelled|permission_revoked"
             print("Immediate read denial and worker revocation passed")
+            run("exec","-T","api","python","-c","""
+from apps.worker.investigation import tick
+from packages.core.runtime import Settings
+assert tick(Settings())
+""")
+            assert run("exec","-T","db","psql","-U","forge","-Atc",
+                       "SELECT count(*) FROM events WHERE kind='permission_revoked'")=="1"
+            assert run("exec","-T","db","psql","-U","forge","-Atc",
+                       "SELECT count(*) FROM outbox WHERE complete_at IS NOT NULL")=="1"
+            print("Outbox, broker recovery, post-send crash and duplicate delivery passed")
             run("exec", "-T", "db", "psql", "-U", "forge", "-v", "ON_ERROR_STOP=1", "-c", """
                 INSERT INTO incidents(tenant_id,incident_id,title,observed_at,seed,sources)
                 SELECT id,'INC-001','Boreal only',now(),17,'[]' FROM organizations
