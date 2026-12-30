@@ -256,6 +256,40 @@
         "title": "Change",
         "type": "object"
       },
+      "Comparison": {
+        "additionalProperties": false,
+        "properties": {
+          "compatible": {
+            "title": "Compatible",
+            "type": "boolean"
+          },
+          "cost_difference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Difference"
+          },
+          "left": {
+            "$ref": "#/components/schemas/Side"
+          },
+          "right": {
+            "$ref": "#/components/schemas/Side"
+          }
+        },
+        "required": [
+          "left",
+          "right",
+          "compatible",
+          "cost_difference"
+        ],
+        "title": "Comparison",
+        "type": "object"
+      },
       "Content": {
         "additionalProperties": false,
         "properties": {
@@ -1976,6 +2010,120 @@
         "title": "Shape",
         "type": "object"
       },
+      "Side": {
+        "additionalProperties": false,
+        "properties": {
+          "agent_version": {
+            "format": "uuid",
+            "title": "Agent Version",
+            "type": "string"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "citations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Ms"
+          },
+          "finding": {
+            "title": "Finding",
+            "type": "string"
+          },
+          "first_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Ms"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "incident_id": {
+            "title": "Incident Id",
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "strategy": {
+            "enum": [
+              "single",
+              "multi"
+            ],
+            "title": "Strategy",
+            "type": "string"
+          },
+          "workflow_version_id": {
+            "format": "uuid",
+            "title": "Workflow Version Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "incident_id",
+          "strategy",
+          "workflow_version_id",
+          "agent_version",
+          "first_ms",
+          "duration_ms",
+          "amount",
+          "currency",
+          "model",
+          "citations",
+          "finding"
+        ],
+        "title": "Side",
+        "type": "object"
+      },
       "Simulation": {
         "additionalProperties": false,
         "properties": {
@@ -3446,6 +3594,118 @@
           }
         },
         "summary": "Me"
+      }
+    },
+    "/api/v1/compare": {
+      "get": {
+        "operationId": "results_api_v1_compare_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "left",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Left",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "right",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Right",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Comparison"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Results"
+      }
+    },
+    "/api/v1/compare/export": {
+      "get": {
+        "operationId": "export_api_v1_compare_export_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "left",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Left",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "right",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Right",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "locale",
+            "required": false,
+            "schema": {
+              "default": "pt-BR",
+              "enum": [
+                "pt-BR",
+                "en"
+              ],
+              "title": "Locale",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export"
       }
     },
     "/api/v1/csrf": {

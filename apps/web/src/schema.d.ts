@@ -298,6 +298,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Results */
+        get: operations["results_api_v1_compare_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/compare/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export */
+        get: operations["export_api_v1_compare_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/csrf": {
         parameters: {
             query?: never;
@@ -1086,6 +1120,15 @@ export interface components {
             /** Roles */
             roles: ("Admin" | "Builder" | "Operator" | "Approver" | "Auditor" | "Viewer")[];
         };
+        /** Comparison */
+        Comparison: {
+            /** Compatible */
+            compatible: boolean;
+            /** Cost Difference */
+            cost_difference: string | null;
+            left: components["schemas"]["Side"];
+            right: components["schemas"]["Side"];
+        };
         /** Content */
         Content: {
             draft: components["schemas"]["Draft"];
@@ -1751,6 +1794,45 @@ export interface components {
              * @constant
              */
             type: "object";
+        };
+        /** Side */
+        Side: {
+            /**
+             * Agent Version
+             * Format: uuid
+             */
+            agent_version: string;
+            /** Amount */
+            amount: string | null;
+            /** Citations */
+            citations: string[];
+            /** Currency */
+            currency: string | null;
+            /** Duration Ms */
+            duration_ms: number | null;
+            /** Finding */
+            finding: string;
+            /** First Ms */
+            first_ms: number | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Incident Id */
+            incident_id: string;
+            /** Model */
+            model: string | null;
+            /**
+             * Strategy
+             * @enum {string}
+             */
+            strategy: "single" | "multi";
+            /**
+             * Workflow Version Id
+             * Format: uuid
+             */
+            workflow_version_id: string;
         };
         /** Simulation */
         Simulation: {
@@ -2630,6 +2712,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Session"];
+                };
+            };
+        };
+    };
+    results_api_v1_compare_get: {
+        parameters: {
+            query: {
+                left: string;
+                right: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Comparison"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_api_v1_compare_export_get: {
+        parameters: {
+            query: {
+                left: string;
+                right: string;
+                locale?: "pt-BR" | "en";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
