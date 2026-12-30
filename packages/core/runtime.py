@@ -43,13 +43,19 @@ class Settings(BaseSettings):
         return self
 
 
+def supported_schema(version: str | None) -> bool:
+    return bool(version and len(version)==4 and version.isascii() and version.isdigit() and int(version)>=32)
+
+
 def ready(settings: Settings) -> bool:
     if not settings.database_url or not settings.redis_url:
         return False
     try:
         with psycopg.connect(settings.database_url.get_secret_value(), connect_timeout=2,
                              options="-c statement_timeout=1500") as conn:
-            conn.execute("SELECT 1")
+            versions=conn.execute("SELECT version_num FROM public.alembic_version LIMIT 2").fetchall()
+            if len(versions)!=1 or not supported_schema(versions[0][0]):
+                return False
         with Redis.from_url(settings.redis_url.get_secret_value(), socket_connect_timeout=1,
                             socket_timeout=1) as queue:
             return bool(queue.ping())

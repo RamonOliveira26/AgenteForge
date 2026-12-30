@@ -26,6 +26,14 @@ def migrate() -> None:
         raise RuntimeError("Local migration profile required")
     if not re.fullmatch("[a-f0-9]{64}", password):
         raise RuntimeError("Invalid application credentials")
+    with psycopg.connect(config.database_url.get_secret_value(),autocommit=True) as gate:
+        gate.execute("SET lock_timeout='90s'")
+        gate.execute("SELECT pg_advisory_lock(762418,1)")
+        _migrate(config,password)
+
+
+def _migrate(config:Settings,password:str)->None:
+    assert config.database_url
     command.upgrade(Config("alembic.ini"), "head")
     setup_checkpoints(config)
     with psycopg.connect(config.database_url.get_secret_value()) as conn:
