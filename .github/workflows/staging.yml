@@ -1,0 +1,35 @@
+name: Deploy staging
+"on":
+  workflow_dispatch:
+    inputs:
+      manifest:
+        description: Approved manifest SHA-256
+        type: string
+        required: true
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: agentforge-staging
+  cancel-in-progress: false
+jobs:
+  promote:
+    if: github.ref == 'refs/heads/main' && github.ref_protected
+    environment: staging
+    runs-on: [self-hosted, agentforge-ephemeral, staging]
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: uv sync --locked --no-install-workspace
+      - name: Deploy approved revision
+        env:
+          REQUESTED_MANIFEST: ${{ inputs.manifest }}
+          AF_TRUSTED_REVISION: ${{ github.sha }}
+          AF_ENVIRONMENT: staging
+        run: |
+          set -eu
+          test "$REQUESTED_MANIFEST" = "$AF_APPROVED_MANIFEST"
+          python3 scripts/af deploy staging --manifest "$AF_RELEASE_DIR/release-manifest.json"

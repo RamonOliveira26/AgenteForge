@@ -163,10 +163,14 @@ class Lab:
 
 
 @contextmanager
-def cluster(ingress: bool = False) -> Iterator[Lab]:
+def cluster(ingress: bool = False, *, oci_bytes: int = 0) -> Iterator[Lab]:
     if os.environ.get("AF_PROFILE", "lab") != "lab" or os.environ.get("DOCKER_HOST"):
         raise PermissionError("Local Docker lab required")
-    capacity()
+    # The signed lab path streams compressed OCI layers without host tar files.
+    # Budget the full set, storage fixtures and a 1 GiB free-space reserve.
+    if oci_bytes < 0:
+        raise ValueError("Invalid image inventory")
+    capacity(1536 + (oci_bytes + 1048575) // 1048576 if oci_bytes else 2048)
     if not execute(
         "docker", "context", "inspect", "--format", "{{.Endpoints.docker.Host}}"
     ).startswith(("npipe://", "unix://")):
@@ -174,6 +178,7 @@ def cluster(ingress: bool = False) -> Iterator[Lab]:
     if subprocess.run(
         ["docker", "image", "inspect", K3S], capture_output=True, check=False, timeout=30
     ).returncode:
+        capacity()
         print("Fetching pinned K3s node", flush=True)
         execute("docker", "pull", K3S, timeout=1200)
         capacity()
@@ -233,6 +238,7 @@ def database(lab: Lab, ns: str = "forge") -> None:
     lab.kubectl("create", "namespace", ns)
     if lab.ingress and ns == "forge":
         from ingress_lab import install_controller
+
         install_controller(lab)
     admin, worker, queue = (secrets.token_hex(32) for _ in range(3))
 
@@ -277,7 +283,15 @@ def database(lab: Lab, ns: str = "forge") -> None:
         ns=ns,
     )
     for name, port, image, uid, binding_name, health in [
-        ("db", 5432, DATABASE, 70, "postgres-local", ["pg_isready", "-U", "forge"]),
+        # The temporary init server listens on a socket and stops before TCP startup.
+        (
+            "db",
+            5432,
+            DATABASE,
+            70,
+            "postgres-local",
+            ["pg_isready", "-h", "127.0.0.1", "-U", "forge", "-d", "forge"],
+        ),
         ("queue", 6379, REDIS, 999, "queue-local", ["redis-cli", "ping"]),
     ]:
         labels = {"app.kubernetes.io/component": name}
