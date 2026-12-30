@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from pydantic import BaseModel
 
+from apps.api.agents import registry
 from apps.api.audit import audit_routes
 from apps.api.auth import current, routes
 from apps.api.contracts import install_contracts
@@ -51,6 +52,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.include_router(routes(config))
         app.include_router(members(config, LabDelivery()))
         app.include_router(audit_routes(config))
+        app.include_router(registry(config))
 
         def signed_in(request: Request) -> None:
             if not current(config, request).authenticated:

@@ -70,6 +70,31 @@ def main() -> None:
                 assert status == 201, status
                 return str(json.loads(result)["local_token"])
 
+            shape = {"type":"object","properties":{"case":{"type":"string"}},"required":["case"]}
+            draft = {"name":"Queue investigator","objective":"Check queue",
+                     "input_schema":shape,"output_schema":shape,"max_steps":5}
+            assert call("operator","POST","/agents",draft)[0] == 403
+            assert call("admin","POST","/agents",{**draft,"max_steps":-1})[0] == 422
+            code, raw = call("admin","POST","/agents",draft)
+            assert code == 201,code
+            agent = json.loads(raw)
+            route = "/agents/"+agent["id"]
+            assert call("admin","POST","/agents",{**draft,"name":"QUEUE investigator"})[0] == 409
+            assert call("viewer","GET",route)[0] == 404
+            assert not json.loads(call("viewer","GET","/agents")[1])["items"]
+
+            def edit(n: int) -> int:
+                return call("admin","PUT",route,{
+                    "expected_revision":1, "draft":{**draft,"objective":f"Check queue {n}"}
+                })[0]
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                assert sorted(pool.map(edit,range(2))) == [200,409]
+            assert len(json.loads(call("admin","GET","/agents?q=queue")[1])["items"]) == 1
+            assert call("admin","DELETE",route+"?expected_revision=2",{"archive":True})[0] == 200
+            assert json.loads(call("admin","GET",route)[1])["state"] == "archived"
+            assert not json.loads(call("admin","GET","/agents")[1])["items"]
+            print("Ownership, validation, concurrent edits and archive passed")
             token = issue(users["viewer"])
             sql("UPDATE invitations SET expires_at=now()-interval '1 minute'")
             assert call("viewer","POST","/invitations/redeem",{"token":token})[0] == 409
