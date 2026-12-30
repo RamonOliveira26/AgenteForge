@@ -113,6 +113,47 @@ def main() -> None:
             assert len(json.loads(call("admin","GET","/prompts?parameter=case")[1])["items"])==2
             assert sql("SELECT has_table_privilege('forge_app','prompts','UPDATE')")=="f"
             print("Immutable prompt versions, preview, use and diff passed")
+            _, raw=call("admin","POST","/agents",{**draft,"name":"Published"})
+            publishing="/agents/"+json.loads(raw)["id"]
+            publish={"expected_revision":1,"temperature":0.0,"model":"local",
+                     "prompt_id":first,"policy":"lab-readonly"}
+            assert call("admin","POST",publishing+"/versions",{**publish,"prompt_id":str(uuid4())})[0]==404
+            assert call("operator","POST",publishing+"/versions",publish)[0]==403
+
+            def submit_version(_: int) -> tuple[int,str]:
+                return call("admin","POST",publishing+"/versions",publish)
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                results=sorted(pool.map(submit_version,range(2)))
+            assert [code for code,_ in results]==[201,409],results
+            original=json.loads(results[0][1])
+            version=original["id"]
+            assert version in json.loads(call("admin","GET",prompt_path+"/usage")[1])
+            location=publishing+"/versions/"+version
+            assert call("viewer","GET",location)[0]==404
+            sql(f"""
+                WITH previous AS (
+                  INSERT INTO runs(tenant_id,workflow_version_id,incident_id,strategy,key,body_hash,requested_by)
+                  SELECT tenant_id,id,'INC-001','single','pinned','synthetic', (SELECT owner FROM agents WHERE id='{publishing.split('/')[-1]}') FROM workflow_versions
+                  WHERE tenant_id=(SELECT tenant_id FROM agent_versions WHERE id='{version}') LIMIT 1
+                  RETURNING tenant_id,id)
+                INSERT INTO run_agents SELECT tenant_id,id,'{version}' FROM previous;
+            """)
+            assert call("admin","PUT",publishing,{"expected_revision":1,
+                "draft":{**draft,"name":"Changed"}})[0]==200
+            result,newer=call("admin","POST",publishing+"/versions",
+                              {**publish,"prompt_id":second,"expected_revision":2})
+            assert result==201
+            assert json.loads(call("admin","GET",publishing+"/active")[1])["version_id"]==json.loads(newer)["id"]
+            target={"version_id":version}
+            assert call("admin","PUT",publishing+"/active",target)[0]==200
+            assert json.loads(call("admin","GET",location)[1])==original
+            assert call("admin","POST",location+"/disable",{"reason":"review"})[0]==200
+            assert call("admin","PUT",publishing+"/active",target)[0]==409
+            assert call("admin","GET",publishing+"/active")[0]==404
+            assert sql("SELECT v.digest FROM run_agents r JOIN agent_versions v ON r.version_id=v.id")==original["digest"]
+            assert sql("SELECT has_table_privilege('forge_app','agent_versions','UPDATE')")=="f"
+            print("Concurrent publication, run pin, alias rollback and risk block passed")
             token = issue(users["viewer"])
             sql("UPDATE invitations SET expires_at=now()-interval '1 minute'")
             assert call("viewer","POST","/invitations/redeem",{"token":token})[0] == 409
@@ -146,21 +187,21 @@ def main() -> None:
                 INSERT INTO member_changes(tenant_id,actor,target,action)
                     SELECT tenant_id,actor,target,'sensitive-prompt-marker' FROM member_changes LIMIT 1;
                 DO $$ BEGIN
-                    IF (SELECT count(*) FROM audit_log)<>6 THEN RAISE EXCEPTION 'missing audit'; END IF;
+                    IF (SELECT count(*) FROM audit_log)<>7 THEN RAISE EXCEPTION 'missing audit'; END IF;
                 END $$;
                 ROLLBACK;
             """)
             assert sql("SELECT count(*) FROM member_changes") == "5"
-            assert sql("SELECT count(*) FROM audit_log") == "5"
+            assert sql("SELECT count(*) FROM audit_log") == "6"
             assert sql("SELECT has_table_privilege('forge_app','audit_log','UPDATE') OR "
                        "has_table_privilege('forge_app','audit_log','DELETE') OR "
                        "has_table_privilege('forge_app','audit_log','INSERT')") == "f"
             sql("""INSERT INTO member_changes(tenant_id,actor,target,action)
                     SELECT tenant_id,actor,target,'sensitive-prompt-marker' FROM member_changes LIMIT 1""")
             code,history = call("admin","GET","/audit")
-            assert code == 200 and len(json.loads(history)["items"]) == 6
+            assert code == 200 and len(json.loads(history)["items"]) == 7
             code,export = call("admin","GET","/audit/export")
-            assert code == 200 and len(json.loads(export)["items"]) == 6
+            assert code == 200 and len(json.loads(export)["items"]) == 7
             for marker in [token, *handles.values(),"sensitive-prompt-marker"]:
                 assert marker not in history + export
             for key in ("target","correlation_id","actor","tenant_id"):

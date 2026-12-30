@@ -14,6 +14,7 @@ from apps.api.guard import install_http
 from apps.api.lab import lab_routes
 from apps.api.members import LabDelivery, members
 from apps.api.prompts import prompts
+from apps.api.versions import versions
 from packages.core.runtime import VERSION, Settings, log, ready
 
 
@@ -53,6 +54,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.include_router(routes(config))
         app.include_router(members(config, LabDelivery()))
         app.include_router(prompts(config))
+        app.include_router(versions(config))
         app.include_router(audit_routes(config))
         app.include_router(registry(config))
 
