@@ -27,7 +27,7 @@ def authorize(conn: psycopg.Connection[dict[str, Any]], config: Settings, reques
             raise HTTPException(403)
         bind(conn,tenant["id"])
     else:
-        subject = "operator"
+        raise HTTPException(401)
     membership = conn.execute("""
         SELECT m.user_id, m.tenant_id, m.roles FROM memberships m
         JOIN users u ON u.id=m.user_id JOIN organizations o ON o.id=m.tenant_id

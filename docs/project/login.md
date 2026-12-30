@@ -16,7 +16,7 @@ The browser receives a short-lived flow cookie and an opaque HttpOnly session
 handle. PostgreSQL stores a hash of the handle and a 30-minute expiry. Codes
 are exchanged by the API with PKCE. Only the fixed loopback callback is allowed.
 This HTTP setup is strictly local. No production OIDC configuration is enabled.
-The separate plain lab profile remains unauthenticated for the original demo.
+Without OIDC, the API exposes no incident or execution routes.
 
 Use `python scripts/check_identity.py` to test login against an isolated
 Keycloak realm, rejection of an expired session, and logout in two tabs.

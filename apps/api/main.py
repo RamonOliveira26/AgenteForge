@@ -1,3 +1,5 @@
+import logging
+import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -21,8 +23,17 @@ class Version(BaseModel):
     version: str
 
 
+def redact_query(record: logging.LogRecord) -> bool:
+    message = record.getMessage()
+    if "?" in message:
+        record.msg = re.sub(r"\?\S+", "?[redacted]", message)
+        record.args = ()
+    return True
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    logging.getLogger("httpx").addFilter(redact_query)
     log("api", "started")
     try:
         yield
@@ -36,19 +47,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.config = config
     install_http(app,config)
     install_contracts(app)
-    if config.profile == "lab" and config.local_demo:
-        if config.lab_oidc:
-            app.include_router(routes(config))
-            app.include_router(members(config, LabDelivery()))
-            app.include_router(audit_routes(config))
+    if config.profile == "lab" and config.local_demo and config.lab_oidc:
+        app.include_router(routes(config))
+        app.include_router(members(config, LabDelivery()))
+        app.include_router(audit_routes(config))
 
-            def signed_in(request: Request) -> None:
-                if not current(config, request).authenticated:
-                    raise HTTPException(401)
+        def signed_in(request: Request) -> None:
+            if not current(config, request).authenticated:
+                raise HTTPException(401)
 
-            app.include_router(lab_routes(config), dependencies=[Depends(signed_in)])
-        else:
-            app.include_router(lab_routes(config))
+        app.include_router(lab_routes(config), dependencies=[Depends(signed_in)])
 
     @app.get("/healthz")
     def health() -> Health:
@@ -69,8 +77,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
 
 if __name__ == "__main__":
-    import logging
-
     import uvicorn
 
     logging.basicConfig(format="%(message)s", level=logging.INFO)

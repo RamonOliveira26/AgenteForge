@@ -3,8 +3,10 @@ from pathlib import Path
 from uuid import uuid4
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from apps.api.lab import lab_routes
 from apps.api.main import create_app
 from packages.core.runtime import Settings
 from packages.storage.lab import connect
@@ -20,7 +22,10 @@ def test_local_only() -> None:
 
 def test_key_required() -> None:
     config = Settings(profile="lab", local_demo=True)
-    with TestClient(create_app(config)) as client:
+    assert "/api/v1/runs" not in create_app(config).openapi()["paths"]
+    app = FastAPI()
+    app.include_router(lab_routes(config))
+    with TestClient(app) as client:
         response = client.post("/api/v1/runs", json={
             "incident_id": "INC-001", "workflow_version_id": str(uuid4()), "strategy": "multi"
         })

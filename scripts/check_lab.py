@@ -17,7 +17,8 @@ def main() -> None:
         initial = path.read_bytes()
         setup(path)
         assert initial == path.read_bytes()
-        env = {k: v for k, v in os.environ.items() if k not in {"DB_PASSWORD", "QUEUE_PASSWORD"}}
+        env = {k: v for k, v in os.environ.items()
+               if k not in {"DB_PASSWORD", "QUEUE_PASSWORD", "APP_PASSWORD"}}
         env.update(LAB_API_PORT="0")
 
         def run(*args: str) -> str:
@@ -39,6 +40,8 @@ def main() -> None:
         try:
             run("config", "--quiet")
             run("build", "api")
+            run("up", "-d", "--wait", "db", "queue")
+            run("run", "--rm", "migrate")
             check()
             sql("CREATE TABLE marker (id int); INSERT INTO marker VALUES (42)")
             run("restart", "db", "queue")

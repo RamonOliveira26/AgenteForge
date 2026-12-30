@@ -16,7 +16,8 @@ out of VITE_ variables.
     pnpm test
     pnpm build
     pnpm exec playwright install chromium --only-shell
-    pnpm test:e2e
     pnpm dev
 
 Revise o cliente gerado ao alterar a API. Review generated types on each API change.
+Após encerrar o laboratório, rode `python scripts/check_demo.py` na raiz.
+Stop the lab before running this browser suite from the repository root.

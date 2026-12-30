@@ -1,4 +1,5 @@
 """Exercise lab migration and persistence in an isolated Compose project."""
+import hashlib
 import json
 import os
 import secrets
@@ -11,6 +12,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from lab import setup
+from realm import provision
 
 
 def main() -> None:
@@ -19,16 +21,19 @@ def main() -> None:
         path = Path(folder) / "lab.env"
         setup(path)
         env = {k: v for k, v in os.environ.items() if k not in {"DB_PASSWORD", "QUEUE_PASSWORD", "APP_PASSWORD"}}
-        env.update(LAB_API_PORT="0")
+        realm = Path(folder)/"forge-realm.json"
+        provision(realm)
+        env.update(LAB_API_PORT="0",REALM_PATH=realm.as_posix())
+        cookie = "af_session="+secrets.token_urlsafe(48)
 
         def run(*args: str) -> str:
-            result = subprocess.run(["docker", "compose", "-p", project, "-f", "compose.yaml",
+            result = subprocess.run(["docker", "compose", "-p", project, "-f", "compose.yaml","-f","ops/identity.yaml",
                                      "--env-file", str(path), *args], env=env, check=True,
                                     stdout=subprocess.PIPE, text=True)
             return result.stdout.strip()
 
         def get(route: str) -> Any:
-            with urlopen(base + route, timeout=10) as response:
+            with urlopen(Request(base + route,headers={"Cookie":cookie}), timeout=10) as response:
                 return json.load(response)
 
         try:
@@ -49,6 +54,12 @@ def main() -> None:
             assert run("exec","-T","db","psql","-U","forge","-Atc",
                        "SELECT count(*) FROM retention_policies") == "2"
             base = "http://" + run("port", "api", "8100")
+            account=json.loads(realm.read_text())["users"][0]["id"]
+            digest=hashlib.sha256(cookie.split("=",1)[1].encode()).hexdigest()
+            run("exec","-T","db","psql","-U","forge","-c",f"""
+                INSERT INTO web_sessions(id,issuer,subject)
+                VALUES ('{digest}','http://127.0.0.1:18180/realms/forge','{account}')
+            """)
             discovery = get("/api/v1/lab")
             assert len(discovery["incidents"]) == 3
             case = get("/api/v1/incidents/INC-001")
@@ -56,7 +67,9 @@ def main() -> None:
             payload = {"incident_id": case["incident_id"], "strategy": "single",
                        "workflow_version_id": discovery["workflow_version_id"]}
             request = Request(base + "/api/v1/runs", data=json.dumps(payload).encode(),
-                              headers={"Content-Type": "application/json", "Idempotency-Key": "abc"})
+                              headers={"Content-Type": "application/json", "Idempotency-Key": "abc",
+                                       "Cookie":cookie,"Origin":"http://127.0.0.1:5173",
+                                       "X-CSRF-Token":get("/api/v1/csrf")["token"]})
             def admit(_: int) -> tuple[str,dict[str,Any]]:
                 req = Request(request.full_url, data=request.data,headers=dict(request.headers))
                 with urlopen(req, timeout=90) as response:
@@ -82,13 +95,14 @@ def main() -> None:
             run("up", "-d", "--wait", "api")
             base = "http://" + run("port", "api", "8100")
             request = Request(base+"/api/v1/runs",data=request.data,headers=dict(request.headers))
+            request.add_header("X-CSRF-Token",get("/api/v1/csrf")["token"])
             assert admit(21) == results[0]
             assert get(location) == snapshot
             assert get("/api/v1/incidents/INC-001") == case
             print("Migration, double seed, admission and API restart passed")
-            run("exec", "-T", "db", "psql", "-U", "forge", "-c", """
+            run("exec", "-T", "db", "psql", "-U", "forge", "-c", f"""
                 UPDATE memberships SET status='disabled' WHERE user_id IN
-                (SELECT id FROM users WHERE issuer='urn:agentforge:lab' AND subject='operator')
+                (SELECT id FROM users WHERE subject='{account}')
             """)
             try:
                 get(location)
@@ -119,7 +133,7 @@ assert tick(Settings())
             test = Path("tests/integration/row_security.py").read_text(encoding="utf8")
             print(run("exec", "-T", "api", "python", "-c", test, *ids))
             local = run("exec","-T","db","psql","-U","forge","-Atc",
-                        "SELECT id FROM users WHERE subject='operator'")
+                        f"SELECT id FROM users WHERE subject='{account}'")
             run("exec","-T","db","psql","-U","forge","-c",
                 "UPDATE memberships SET status='active' WHERE status='disabled'")
             key = f"quota:{ids[0]}:{local}:0"

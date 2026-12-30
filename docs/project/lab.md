@@ -19,7 +19,7 @@ Down preserva os volumes. Guarde o arquivo privado enquanto usar esses volumes.
 Para testar do zero, rode uv run --frozen python scripts/check_lab.py.
 
 Under WSL2, select Python 3.12 with PYTHON=python3.12 when necessary.
-Setup keeps the existing private credentials. Only the API binds to loopback.
+Setup keeps existing private credentials. The API and Keycloak bind to loopback.
 Down preserves volumes. Retain lab.env for as long as the data is needed.
 The explicit lab check creates a random project and removes only its own volumes.
 It checks fresh setup, readiness, dependency restarts and persistence across down.

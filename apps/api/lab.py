@@ -35,7 +35,7 @@ def lab_routes(config: Settings) -> APIRouter:
                 WHERE w.name='lab' AND w.revision=1
             """).fetchone()
             if row is None:
-                raise HTTPException(503)
+                raise HTTPException(404)
             cases = conn.execute("""
                 SELECT incident_id, title, observed_at FROM incidents
                 WHERE tenant_id=%s ORDER BY incident_id LIMIT 100

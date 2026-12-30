@@ -22,4 +22,4 @@ jobs:
           npm install --global --ignore-scripts pnpm@11.25.0
       - run: make setup
       - run: pnpm --dir apps/web exec playwright install --with-deps chromium --only-shell
-      - run: make verify PHASE=1
+      - run: make verify PHASE=2

@@ -2,11 +2,11 @@
 
 `make up` aplica a migração local e carrega dados sintéticos. Repetir o seed
 preserva IDs e eventos. O serviço expõe essas rotas somente quando AF_PROFILE=lab
-e AF_LOCAL_DEMO=true. Mantenha a API em loopback até configurar autenticação.
+com AF_LOCAL_DEMO=true e AF_LAB_OIDC=true. A API exige sessão ativa.
 Para verificar persistência execute `uv run python scripts/check_storage.py`.
 
 `make up` migrates the lab and seeds synthetic data once. The seed preserves
-existing IDs and events. Keep this unauthenticated profile on loopback.
+existing IDs and events. Keep the authenticated profile on loopback.
 The storage check starts its own project, runs migration once and seeds twice, admits a run and verifies it after an API restart.
 
 1. GET /api/v1/lab fornece os IDs reais / returns actual IDs.

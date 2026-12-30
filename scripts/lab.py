@@ -46,7 +46,7 @@ def main() -> None:
                "logs": ["logs", "--tail=100"]}
     parser.add_argument("action", choices=["setup", "identity", *actions])
     args = parser.parse_args()
-    if args.action == "identity":
+    if args.action in {"identity","up"}:
         provision()
         os.environ["AF_LAB_OIDC"] = "true"
         args.action = "up"

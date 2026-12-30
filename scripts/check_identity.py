@@ -12,7 +12,7 @@ from lab import setup
 from realm import provision
 
 
-def main() -> None:
+def main(pattern: str = 'identity.spec.ts') -> None:
     project = "af-auth-" + secrets.token_hex(6)
     with TemporaryDirectory() as folder:
         path = Path(folder) / "lab.env"
@@ -33,7 +33,7 @@ def main() -> None:
             run("build", "api")
             run("up", "-d", "--wait", "db", "queue", "identity")
             run("run", "--rm", "migrate")
-            run("up", "-d", "--wait", "api")
+            run("up", "-d", "--wait", "api", "worker")
             env["AF_LAB_API"] = "http://" + run("port", "api", "8100")
             deadline = monotonic() + 240
             while monotonic() < deadline:
@@ -59,7 +59,7 @@ request = Request('http://localhost:8100/api/v1/auth/me',headers={'Cookie':'af_s
 assert not json.load(urlopen(request))['authenticated']
 """)
             subprocess.run(["node", "node_modules/@playwright/test/cli.js", "test",
-                            "identity.spec.ts"], cwd="apps/web", env=env, check=True)
+                            pattern], cwd="apps/web", env=env, check=True)
         except (subprocess.CalledProcessError, RuntimeError):
             print(run("ps", "--format", "{{.Service}} {{.State}}"), file=sys.stderr)
             raise

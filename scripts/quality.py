@@ -1,5 +1,4 @@
 """Reproducible quality gates. Run from the root via GNU Make or Python."""
-import json
 import os
 import re
 import shutil
@@ -8,14 +7,14 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 from time import monotonic, sleep
-from urllib.request import Request, urlopen
-from uuid import uuid4
+from urllib.request import urlopen
 
 from lab import setup
 from tracking import atomic
 
 WEB = Path("apps/web")
-SUITES = {1: ["scripts/check_lab.py", "scripts/check_storage.py", "scripts/check_demo.py"]}
+SUITES = {1: ["scripts/check_lab.py", "scripts/check_storage.py", "scripts/check_demo.py"],
+          2:["scripts/check_tenancy.py", "scripts/check_members.py"]}
 
 
 def run(*args: str, cwd: Path = Path(".")) -> None:
@@ -29,31 +28,21 @@ def run(*args: str, cwd: Path = Path(".")) -> None:
 def smoke() -> None:
     port = int(os.environ.get("LAB_API_PORT", "8100"))
     base = f"http://127.0.0.1:{port}"
-    with urlopen(base + "/api/v1/lab", timeout=10) as response:
-        lab = json.load(response)
-    body = {"incident_id": "INC-001", "strategy": "single",
-            "workflow_version_id": lab["workflow_version_id"]}
-    request = Request(base + "/api/v1/runs", data=json.dumps(body).encode(),
-                      headers={"Content-Type": "application/json", "Idempotency-Key": str(uuid4())})
-    with urlopen(request, timeout=10) as response:
-        if response.status != 202:
-            raise RuntimeError("Admission failed")
-        run_id = json.load(response)["id"]
-    location = base + "/api/v1/runs/" + run_id
-    deadline = monotonic() + 90
+    realm = Path(".agentforge/identity/forge-realm.json").resolve(strict=True)
+    deadline = monotonic() + 300
     while monotonic() < deadline:
-        with urlopen(location, timeout=10) as response:
-            state = json.load(response)["state"]
-        if state == "succeeded":
-            break
-        sleep(1)
+        try:
+            with urlopen("http://127.0.0.1:18180/realms/forge/.well-known/openid-configuration",
+                         timeout=4) as response:
+                if response.status==200:
+                    break
+        except OSError:
+            sleep(2)
     else:
-        raise RuntimeError("Worker did not finish")
-    with urlopen(location + "/report", timeout=10) as response:
-        report = json.load(response)
-    if report["finding"] != "schema_mismatch" or report["mode"] != "simulation":
-        raise RuntimeError("Unexpected report")
-    print("Local simulation passed", run_id)
+        raise RuntimeError("Keycloak not ready")
+    os.environ.update(REALM_PATH=realm.as_posix(), AF_LAB_API=base)
+    run("node","node_modules/@playwright/test/cli.js","test","investigation.spec.ts",cwd=WEB)
+    print("Authenticated local simulation passed")
 
 
 def suites_for(phase: int) -> list[str]:

@@ -34,8 +34,8 @@ def test_scope_rotation_and_redaction(tmp_path: Path, caplog: pytest.LogCaptureF
     new.replace(secret)
     assert resolver.read(ref,tenant,"inference") != first
     caplog.set_level(logging.INFO)
-    with TestClient(create_app(Settings(profile="lab",local_demo=True))) as client:
-        response = client.post("/api/v1/runs",json={"sensitive":marker})
+    with TestClient(create_app(Settings(profile="lab",local_demo=True,lab_oidc=True))) as client:
+        response = client.get("/api/v1/auth/login",params={"return_to":marker})
         assert response.status_code == 422
         assert marker not in response.text
         assert marker not in client.get("/openapi.json").text

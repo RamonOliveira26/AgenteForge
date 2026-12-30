@@ -24,6 +24,7 @@ const words = {
 
 export function Investigation({locale}:{locale: keyof typeof words}) {
   const t = words[locale]
+  const [empty, setEmpty] = useState(false)
   const [lab, setLab] = useState<Lab>()
   const [selected, select] = useState('')
   const [run, setRun] = useState(location.hash.slice(1))
@@ -33,7 +34,7 @@ export function Investigation({locale}:{locale: keyof typeof words}) {
 
   useEffect(() => {
     client.GET('/api/v1/lab', {signal:AbortSignal.timeout(12000)}).then(({data}) => {
-      if (!data) return
+      if (!data) { setEmpty(true); return }
       setLab(data)
       select(prev => prev || data.incidents[0]?.incident_id || '')
     }).catch(() => fail(true))
@@ -82,7 +83,8 @@ export function Investigation({locale}:{locale: keyof typeof words}) {
     } catch { fail(true); setBusy(false) }
   }
 
-  if (!lab) return null
+  if (empty) return <p>{locale === 'en' ? 'No cases available.' : 'Nenhum caso disponível.'}</p>
+  if (!lab) return error ? <p role="alert">{t.error}</p> : null
   return <article>
     <p className="env">{t.mode}</p>
     <h2>{t.heading}</h2>

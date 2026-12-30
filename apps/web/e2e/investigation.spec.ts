@@ -1,7 +1,8 @@
+import {login} from './login'
 import { expect, test } from '@playwright/test'
 
 test('investigate, refresh, and abstain', async ({ page }) => {
-  await page.goto('/')
+  await login(page,'operator')
   await expect(page.getByText('Simulação local')).toBeVisible()
   await page.getByRole('button',{name:'Investigar'}).click()
   await expect(page.getByText(/Mudança de esquema/)).toBeVisible()
