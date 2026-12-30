@@ -16,17 +16,18 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "openapi-fetch": "^0.15.0",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0",
-    "openapi-fetch": "^0.15.0"
+    "react-dom": "^19.2.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "^1.60",
+    "@types/node": "^24",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "@types/node": "^24",
     "openapi-typescript": "^7",
     "typescript": "^5.9",
-    "@playwright/test": "^1.60",
     "vite": "^7.2",
     "vitest": "^4.0"
   }

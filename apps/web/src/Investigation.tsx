@@ -27,7 +27,7 @@ export function Investigation({locale,execute}:{locale: keyof typeof words;execu
   const [empty, setEmpty] = useState(false)
   const [lab, setLab] = useState<Lab>()
   const [selected, select] = useState('')
-  const [run, setRun] = useState(location.hash.slice(1))
+  const [run, setRun] = useState(/^#[\da-f-]{36}$/i.test(location.hash)?location.hash.slice(1):'')
   const [report, setReport] = useState<Report>()
   const [error, fail] = useState(false)
   const [busy, setBusy] = useState(false)

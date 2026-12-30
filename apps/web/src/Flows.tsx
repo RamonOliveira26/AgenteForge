@@ -124,7 +124,7 @@ export function Flows({locale,access}:ViewProps){
       <fieldset disabled={!edit||busy}>
         <legend>{pt?'Desenho do fluxo':'Workflow design'}</legend>
         <label>{pt?'Identificador':'Identifier'}<input disabled={!!selected} value={name} onChange={e=>{rename(e.target.value);show(undefined)}}/></label>
-        <ol className="steps">
+        <ol className="steps" aria-live="polite" aria-label={pt?'Nós do fluxo':'Workflow nodes'}>
           {graph.nodes.map(n=><li key={n.name}><strong>{n.name}</strong> · {n.kind}
             <p>{n.inputs} → {n.outputs} {n.version&&' · '+(versions.find(v=>v.id===n.version)?.name??n.version)}</p>
             {n.version&&<small>{n.tools.join(' · ')}</small>}

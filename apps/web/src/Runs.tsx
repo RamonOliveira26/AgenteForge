@@ -21,7 +21,7 @@ export function Runs({locale,access}:ViewProps){
   const [plan,selectPlan]=useState('')
   const [strategy,mode]=useState<'single'|'multi'>('multi')
   const [ticket,request]=useState(false)
-  const [id,inspect]=useState(location.hash.slice(1))
+  const [id,inspect]=useState(/^#[\da-f-]{36}$/i.test(location.hash)?location.hash.slice(1):'')
   const [error,fail]=useState('')
   const [busy,wait]=useState(false)
   const lock=useRef(false)
@@ -29,7 +29,7 @@ export function Runs({locale,access}:ViewProps){
   const [refresh,reload]=useState(0)
   const [snapshot,changed]=useState('')
   useEffect(()=>{
-    const hash=()=>inspect(location.hash.slice(1))
+    const hash=()=>{if(location.hash!=='#content')inspect(location.hash.slice(1))}
     window.addEventListener('hashchange',hash)
     Promise.all([client.GET('/api/v1/lab'),result(client.GET('/api/v1/plans'))]).then(([lab,available])=>{
       choices(available)

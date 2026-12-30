@@ -59,3 +59,26 @@
 .run-link:hover strong{text-decoration:underline}
 @media(max-width:970px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.metrics{gap:9px}.indicator{padding:12px}.indicator svg{display:none}.indicator strong{font-size:1.1rem}}
+
+.shell dl{display:grid;gap:7px}
+.shell dd{margin:0 0 9px;color:#445469}
+.shell dt{font-weight:600}
+.shell .steps,.timeline{padding-left:1.5rem}
+.shell .steps li,.timeline li{padding:10px 0;border-bottom:1px solid var(--line)}
+.shell .steps li button{margin-left:8px}
+.shell .timeline time{font-variant-numeric:tabular-nums}
+.shell nav a[aria-current]{border-left:4px solid #91ead1;padding-left:8px}
+.shell :where(a,button,select,input,textarea,summary){scroll-margin-block:3rem;max-width:100%}
+.shell :where(fieldset,legend,pre,dd,code,.controls>*,.split>*,.metrics>*,.run-link>*){min-width:0;overflow-wrap:anywhere;max-width:100%}
+.shell .surface{font-variant-numeric:tabular-nums}
+.shell .profile{overflow-wrap:anywhere}
+.shell nav a:not([aria-current]) svg{color:#b8d5e6}
+.shell article>label+button,.shell fieldset+fieldset{margin-top:12px}
+.shell input::placeholder,.shell textarea::placeholder{color:#566881;opacity:1}
+.shell button:disabled{cursor:not-allowed}
+.shell main:focus-visible{outline:3px solid var(--focus);outline-offset:-4px}
+.shell form :focus-visible,.shell fieldset :focus-visible{outline-offset:2px}
+.shell .controls a{color:#105b51;text-underline-offset:3px}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:0s!important;transition-duration:0s!important}
+}

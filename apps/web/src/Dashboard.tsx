@@ -11,6 +11,7 @@ function span(hours:number, end = new Date().toISOString()){
   return {start:new Date(Date.parse(end)-hours*3600000).toISOString(),end}
 }
 function shownDate(iso:string,locale:string){
+  if(!Number.isFinite(Date.parse(iso)))return '—'
   return new Intl.DateTimeFormat(locale,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date(iso))
 }
 
@@ -103,7 +104,7 @@ export function List({locale}:ViewProps){
     waiting:['Em aprovação','Pending'],tokens:['Tokens','Tokens'],spend:['Gasto pago','Paid spend']}
   return <article>
     <h2>{filters[query.view][pt?0:1]}</h2>
-    <small>{query.start} – {query.end}</small>
+    <small>{shownDate(query.start,locale)} – {shownDate(query.end,locale)} · {Intl.DateTimeFormat().resolvedOptions().timeZone}</small>
     {error?<p role="alert">{pt?'Filtro indisponível.':'Filter unavailable.'}</p>:!items?
       <p role="status">{pt?'Carregando…':'Loading…'}</p>:items.length?
       items.map(r=><a className="run-link" href={'/runs?'+new URLSearchParams(query)+'#'+r.id} key={r.id}>
