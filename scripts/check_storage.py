@@ -265,7 +265,7 @@ for _ in range(2):
     print("Two API replicas, reconnection, expired cursor and revocation on an open stream passed")
 
 
-def main(baseline: bool=False,runtime: bool=False,approval: bool=False,tracing:bool=False,metrics:bool=False,boards:bool=False,alerts:bool=False,agentops:bool=False,retention:bool=False,migrations:bool=False,recovery:bool=False,load_stage:str='',chaos:bool=False) -> None:
+def main(baseline: bool=False,runtime: bool=False,approval: bool=False,tracing:bool=False,metrics:bool=False,boards:bool=False,alerts:bool=False,agentops:bool=False,retention:bool=False,migrations:bool=False,recovery:bool=False,load_stage:str='',chaos:bool=False,rotation:bool=False) -> None:
     project = "af-db-" + secrets.token_hex(6)
     with TemporaryDirectory() as folder:
         path = Path(folder) / "lab.env"
@@ -330,6 +330,10 @@ def main(baseline: bool=False,runtime: bool=False,approval: bool=False,tracing:b
             if boards:
                 from check_dashboards import verify_boards
                 verify_boards(base,cookie,get,run,password)
+                return
+            if rotation:
+                from check_rotation import verify_rotation
+                verify_rotation(base,cookie,get,run,path)
                 return
             if chaos:
                 from check_chaos import exercise as chaos_test

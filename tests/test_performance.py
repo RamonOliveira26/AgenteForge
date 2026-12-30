@@ -17,14 +17,15 @@ def test_admission_skips_history_and_keeps_boundaries(
     tenant = uuid4()
     conn = MagicMock()
     row = None if open_count is None else {"active": open_count, "backlog": 2}
-    conn.execute.return_value.fetchone.side_effect = [{"ok": True}, row]
+    conn.execute.return_value.fetchone.side_effect = [{"ok": True}, None, row]
     if blocked:
         with pytest.raises(HTTPException) as error:
             admit(conn, tenant)
         assert error.value.status_code == (503 if row is None else 429)
     else:
         admit(conn, tenant)
-    lock, capacity = conn.execute.call_args_list
+    lock, safety, capacity = conn.execute.call_args_list
+    assert "emergency_controls" in safety.args[0] and safety.args[1] == (tenant, "admission")
     assert "pg_try_advisory_xact_lock" in lock.args[0]
     assert "events" not in capacity.args[0] and capacity.args[1] == (tenant, tenant)
     assert all(state in capacity.args[0] for state in ["queued", "running", "retry_wait"])

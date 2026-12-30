@@ -43,6 +43,9 @@ def pin(conn: Connection, org: UUID, workflow: UUID, names: set[str]) -> None:
 
 
 def resolve(conn: Connection, org: UUID, workflow: UUID, name: str) -> Capability:
+    from packages.storage.containment import paused
+    if name=="ticket" and paused(conn,org,"ticket"):
+        raise PermissionError("Ticket connector paused")
     row = conn.execute(
         """
         SELECT c.definition FROM workflow_tools w

@@ -44,7 +44,7 @@ class Settings(BaseSettings):
 
 
 def supported_schema(version: str | None) -> bool:
-    return bool(version and len(version)==4 and version.isascii() and version.isdigit() and int(version)>=32)
+    return bool(version and len(version)==4 and version.isascii() and version.isdigit() and int(version)>=33)
 
 
 def ready(settings: Settings) -> bool:

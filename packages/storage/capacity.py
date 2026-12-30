@@ -55,6 +55,9 @@ def admit(conn: Connection, tenant: UUID) -> None:
     ).fetchone()
     if not row or not row["ok"]:
         raise HTTPException(429)
+    from packages.storage.containment import paused
+    if paused(conn,tenant,"admission"):
+        raise HTTPException(503,headers={"Retry-After":"30"})
     # The lock and the write share this scoped transaction. ETA is display-only.
     current = conn.execute(
         """
