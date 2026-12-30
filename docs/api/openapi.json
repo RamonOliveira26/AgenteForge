@@ -754,6 +754,49 @@
         "title": "Health",
         "type": "object"
       },
+      "History": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "content": {
+            "$ref": "#/components/schemas/Content"
+          },
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "disabled": {
+            "default": false,
+            "title": "Disabled",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "runs": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Runs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "content",
+          "digest",
+          "active",
+          "runs"
+        ],
+        "title": "History",
+        "type": "object"
+      },
       "Incident": {
         "additionalProperties": false,
         "properties": {
@@ -2453,6 +2496,48 @@
       }
     },
     "/api/v1/agents/{agent_id}/versions": {
+      "get": {
+        "operationId": "history_api_v1_agents__agent_id__versions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agent_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Agent Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/History"
+                  },
+                  "title": "Response History Api V1 Agents  Agent Id  Versions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "History"
+      },
       "post": {
         "operationId": "publish_api_v1_agents__agent_id__versions_post",
         "parameters": [
@@ -3396,6 +3481,48 @@
           }
         },
         "summary": "Submit"
+      }
+    },
+    "/api/v1/prompts/preview": {
+      "post": {
+        "operationId": "preview_draft_api_v1_prompts_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Prompt"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Preview Draft Api V1 Prompts Preview Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Draft"
       }
     },
     "/api/v1/prompts/{prompt_id}": {

@@ -37,6 +37,12 @@ class PromptPage(Contract):
 def prompts(config: Settings) -> APIRouter:
     router = APIRouter(prefix="/api/v1/prompts")
 
+    @router.post("/preview")
+    def preview_draft(request:Request,body:Prompt) -> dict[str,str]:
+        with local_scope(config) as conn:
+            authorize(conn,config,request,"edit")
+            return body.render(body.example)
+
     @router.post("",status_code=201)
     def submit(request: Request, body: Template) -> Snapshot:
         try:

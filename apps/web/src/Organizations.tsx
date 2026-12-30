@@ -1,6 +1,7 @@
 import {useEffect, useState, type ReactNode} from 'react'
 import {client} from './client'
 import {Dashboard,List} from './Dashboard'
+import {Agents} from './Agents'
 import {Investigation} from './Investigation'
 import type {components} from './schema'
 
@@ -115,6 +116,7 @@ export function Workspace({locale,logout,version,language}:{locale:Locale;logout
 export type ViewProps={locale:Locale;access:Access}
 function Area({route,access,locale}:ViewProps&{route:string}) {
   const pt=locale==='pt-BR'
+  if(route==='agents')return <Agents access={access} locale={locale}/>
   if(route==='overview')return <><Dashboard locale={locale} access={access}/><Investigation locale={locale} execute={access.permissions.includes('execute')}/></>
   if(route==='runs')return <><List locale={locale} access={access}/><Investigation locale={locale} execute={access.permissions.includes('execute')}/></>
   return <div className="empty">{pt?'Nenhum item para exibir nesta seção.':'No items to show in this section.'}</div>

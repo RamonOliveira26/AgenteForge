@@ -45,6 +45,11 @@ class Published(Contract):
     disabled: bool=False
 
 
+class History(Published):
+    active: bool
+    runs: list[UUID]
+
+
 class Target(Contract):
     version_id: UUID
 
@@ -76,6 +81,22 @@ def point(conn: Connection,tenant: UUID,agent: UUID,version: UUID) -> None:
 
 def versions(config: Settings) -> APIRouter:
     router=APIRouter(prefix="/api/v1")
+
+    @router.get("/agents/{agent_id}/versions")
+    def history(request:Request,agent_id:UUID) -> list[History]:
+        with local_scope(config) as conn:
+            actor=authorize(conn,config,request,"read")
+            rows=conn.execute("""
+                SELECT v.id,v.content,v.digest,(d.version_id IS NOT NULL) AS disabled,
+                    coalesce(a.version_id=v.id,false) AS active,
+                    ARRAY(SELECT run_id FROM run_agents r WHERE r.tenant_id=v.tenant_id
+                        AND r.version_id=v.id ORDER BY run_id LIMIT 50) AS runs
+                FROM agent_versions v LEFT JOIN disabled_versions d
+                  ON v.id=d.version_id AND v.tenant_id=d.tenant_id
+                LEFT JOIN agent_aliases a ON v.agent_id=a.agent_id AND v.tenant_id=a.tenant_id
+                WHERE v.tenant_id=%s AND v.agent_id=%s ORDER BY v.revision DESC LIMIT 100
+            """,(actor.tenant_id,agent_id)).fetchall()
+            return [History(**row) for row in rows]
 
     @router.post("/agents/{agent_id}/versions",status_code=201)
     def publish(request: Request,agent_id: UUID,body: Publish) -> Published:
