@@ -92,7 +92,7 @@ def lab_routes(config: Settings) -> APIRouter:
                     WHERE b.tenant_id=%s AND b.workflow_id=%s
                     AND NOT EXISTS (SELECT 1 FROM disabled_versions d WHERE d.version_id=b.version_id)
                 """,(created["id"],org,body.workflow_version_id))
-                if not pin.rowcount or body.strategy!="single":
+                if not pin.rowcount or (body.strategy=="multi" and config.inference=="ollama"):
                     raise HTTPException(409)
                 conn.execute("""
                     INSERT INTO events (tenant_id, run_id, sequence, kind) VALUES (%s,%s,1,'queued')

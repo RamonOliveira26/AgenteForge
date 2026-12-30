@@ -74,6 +74,23 @@ def verify_baseline(base: str,cookie: str,get: Callable[[str],Any],run: Callable
         sleep(1)
     assert get(child+"/report") == get(route+"/report")
     print("Idempotent child replay with pinned version and independent result passed")
+    post=Request(base+"/api/v1/runs",data=json.dumps({"incident_id":"INC-001",
+        "strategy":"multi","workflow_version_id":workflow}).encode(),
+        headers={"Idempotency-Key":"team","Cookie":cookie,"Origin":"http://127.0.0.1:5173",
+                 "Content-Type":"application/json","X-CSRF-Token":get("/api/v1/csrf")["token"]})
+    with urlopen(post,timeout=30) as response:
+        assert response.status==202
+        team=response.headers["Location"]
+    deadline=monotonic()+90
+    while monotonic()<deadline and get(team)["state"]!="succeeded":
+        assert get(team)["state"]!="failed"
+        sleep(1)
+    assert get(team+"/report")["finding"]=="schema_mismatch"
+    details=get(team+"/usage")["items"]
+    assert len(details)==6 and {row["step"] for row in details}=={"metrics","logs","reporter"}
+    assert sql("""SELECT count(DISTINCT step) FROM usage_entries e JOIN runs r
+        ON e.run_id=r.id WHERE r.strategy='multi'""")=="3"
+    print("Parallel team execution, citation review and usage per branch passed")
 
 
 def main(baseline: bool=False) -> None:

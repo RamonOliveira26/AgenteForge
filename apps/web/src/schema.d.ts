@@ -1187,6 +1187,8 @@ export interface components {
              * @enum {string}
              */
             measurement: "estimated" | "measured" | "unavailable" | "local";
+            /** Step */
+            step: string;
             /** Units */
             units: number | null;
         };

@@ -11,6 +11,7 @@ from packages.storage.scope import local_scope
 
 
 class Subtotal(Contract):
+    step: str
     kind: Literal["input", "output", "infra"]
     measurement: Literal["estimated", "measured", "unavailable", "local"]
     units: int | None
@@ -35,10 +36,10 @@ def usage_routes(config: Settings) -> APIRouter:
                 raise HTTPException(404)
             rows = conn.execute(
                 """
-                SELECT kind,measurement,currency,sum(quantity) AS units,sum(amount) AS amount,
+                SELECT step,kind,measurement,currency,sum(quantity) AS units,sum(amount) AS amount,
                        count(*) AS attempts
-                FROM usage_entries WHERE run_id=%s GROUP BY kind,measurement,currency
-                ORDER BY kind,measurement,currency
+                FROM usage_entries WHERE run_id=%s GROUP BY step,kind,measurement,currency
+                ORDER BY step,kind,measurement,currency
             """,
                 (run_id,),
             ).fetchall()

@@ -1300,6 +1300,10 @@
             "title": "Measurement",
             "type": "string"
           },
+          "step": {
+            "title": "Step",
+            "type": "string"
+          },
           "units": {
             "anyOf": [
               {
@@ -1313,6 +1317,7 @@
           }
         },
         "required": [
+          "step",
           "kind",
           "measurement",
           "units",

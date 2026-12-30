@@ -8,6 +8,7 @@ from redis.exceptions import RedisError
 
 from apps.worker.baseline import investigate
 from apps.worker.delivery import poll
+from apps.worker.specialists import collaborate
 from packages.core.execution import Payload, compile_plan
 from packages.core.graph import Graph, Node
 from packages.core.investigation import Report, Source
@@ -53,6 +54,8 @@ def execute_plan(conn: Connection,config: Settings,run: dict[str,Any]) -> Report
     """,(run["id"],)).fetchone()
     if not pinned:
         raise GenerationError("policy")
+    if run["strategy"]=="multi":
+        return collaborate(conn,config,run,pinned["version_id"])
     node=Node(name="investigator",version=pinned["version_id"],kind="agent",
               inputs="evidence",outputs="diagnosis")
     graph=Graph(nodes=(node,),edges=(),entry=node.name,finish=node.name)
