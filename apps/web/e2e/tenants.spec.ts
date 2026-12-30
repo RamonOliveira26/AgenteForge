@@ -1,4 +1,4 @@
-import {expect, test, type BrowserContext} from '@playwright/test'
+import {expect, test, type BrowserContext} from './browser'
 import {accounts, login} from './login'
 import {randomUUID} from 'node:crypto'
 

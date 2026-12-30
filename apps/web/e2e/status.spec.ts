@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './browser'
 
 test('real API, outage and retry', async ({ page, request }) => {
   const response = await request.get('/version')

@@ -1,4 +1,4 @@
-import {expect,test} from '@playwright/test'
+import {expect,test} from './browser'
 import {login} from './login'
 
 test('overview keeps UTC range and leaves independent operations available',async({page})=>{

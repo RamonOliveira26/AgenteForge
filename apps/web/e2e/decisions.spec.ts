@@ -1,4 +1,4 @@
-import {test,expect} from '@playwright/test'
+import {test,expect} from './browser'
 import {login} from './login'
 
 test('three sessions, one effective decision and live operator update',async({page,browser})=>{

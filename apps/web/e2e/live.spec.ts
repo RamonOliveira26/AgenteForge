@@ -1,4 +1,4 @@
-import {expect,test} from '@playwright/test'
+import {expect,test} from './browser'
 import {login} from './login'
 
 test('SSE, repeated clicks and independent replay',async({page,context})=>{

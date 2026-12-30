@@ -1,4 +1,4 @@
-import {expect, test, type Page} from '@playwright/test'
+import {expect, test, type Page} from './browser'
 import {randomUUID} from 'node:crypto'
 import {login} from './login'
 

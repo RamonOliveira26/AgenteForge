@@ -29,8 +29,11 @@ function App() {
   }, [])
   async function logout() {
     const {response} = await client.POST('/api/v1/auth/logout', {})
-    if (response.ok) location.replace('/')
-    else setAccess('failure')
+    if (!response.ok) {setAccess('failure');return}
+    const channel=new BroadcastChannel('af-session')
+    channel.postMessage('reset')
+    channel.close()
+    location.replace('/')
   }
   const t = labels[locale]
   const [state, setState] = useState<'wait' | 'ok' | 'error'>('wait')

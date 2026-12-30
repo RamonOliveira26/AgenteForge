@@ -1,5 +1,5 @@
 import {login} from './login'
-import { expect, test } from '@playwright/test'
+import { expect, test } from './browser'
 
 test('investigate, refresh, and abstain', async ({ page }) => {
   await login(page,'operator')

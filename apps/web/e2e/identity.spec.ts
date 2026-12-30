@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './browser'
 import { readFileSync } from 'node:fs'
 
 test('OIDC server session, two tabs and logout', async ({page,context}) => {
@@ -18,8 +18,11 @@ test('OIDC server session, two tabs and logout', async ({page,context}) => {
   const second = await context.newPage()
   await second.goto('/')
   await expect(second.getByRole('button',{name:'Sair'})).toBeVisible()
+  await expect(second.getByLabel('Incidente',{exact:true})).toBeVisible()
+  await expect(second.getByRole('link',{name:/execuções no período/})).toBeVisible()
   await page.getByRole('button',{name:'Sair'}).click()
   await expect(page.getByRole('link',{name:'Entrar'})).toBeVisible()
+  await expect(second.getByRole('link',{name:'Entrar'})).toBeVisible()
   await second.reload()
   await expect(second.getByRole('link',{name:'Entrar'})).toBeVisible()
   const response = await context.request.get('/api/v1/lab')

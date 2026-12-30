@@ -1,4 +1,4 @@
-import {test,expect} from '@playwright/test'
+import {test,expect} from './browser'
 import AxeBuilder from '@axe-core/playwright'
 import {login} from './login'
 import {mkdirSync} from 'node:fs'
