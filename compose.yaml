@@ -6,6 +6,8 @@ x-service: &service
     dockerfile: ops/lab.Dockerfile
   init: true
   read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
   tmpfs: [/tmp]
   networks: [lab]
   environment:

@@ -102,6 +102,8 @@ stateDiagram-v2
 
 ## Provas previstas / Planned verification
 
+[Controles críticos e riscos residuais / Threat model](../project/risk.md)
+
 | Uso / Use | Dono / Owner | Risco / Risk | Teste / Test | Evidência / Evidence |
 |---|---|---|---|---|
 | Entrar / Sign in | API | Sessão revogada / Revoked session | Trocar organização / Switch tenant | 403, audit |
