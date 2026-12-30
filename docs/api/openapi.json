@@ -1053,6 +1053,28 @@
         "title": "Leg",
         "type": "object"
       },
+      "Limit": {
+        "additionalProperties": false,
+        "properties": {
+          "expected": {
+            "minimum": 1.0,
+            "title": "Expected",
+            "type": "integer"
+          },
+          "token_limit": {
+            "maximum": 1000000000.0,
+            "minimum": 1.0,
+            "title": "Token Limit",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "token_limit",
+          "expected"
+        ],
+        "title": "Limit",
+        "type": "object"
+      },
       "Log": {
         "additionalProperties": false,
         "properties": {
@@ -1208,6 +1230,85 @@
           "ticket"
         ],
         "title": "Plan",
+        "type": "object"
+      },
+      "Profile": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "configured": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "title": "Configured",
+            "type": "object"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "estimated_tokens": {
+            "title": "Estimated Tokens",
+            "type": "integer"
+          },
+          "healthy": {
+            "title": "Healthy",
+            "type": "boolean"
+          },
+          "measured_tokens": {
+            "title": "Measured Tokens",
+            "type": "integer"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Scopes",
+            "type": "array"
+          },
+          "token_limit": {
+            "title": "Token Limit",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "provider",
+          "model",
+          "token_limit",
+          "estimated_tokens",
+          "measured_tokens",
+          "amount",
+          "currency",
+          "healthy",
+          "configured",
+          "scopes"
+        ],
+        "title": "Profile",
         "type": "object"
       },
       "Prompt": {
@@ -1707,6 +1808,42 @@
           "digest"
         ],
         "title": "Revision",
+        "type": "object"
+      },
+      "Roster": {
+        "additionalProperties": false,
+        "properties": {
+          "roles": {
+            "items": {
+              "enum": [
+                "Admin",
+                "Builder",
+                "Operator",
+                "Approver",
+                "Auditor",
+                "Viewer"
+              ],
+              "type": "string"
+            },
+            "title": "Roles",
+            "type": "array"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "status",
+          "roles"
+        ],
+        "title": "Roster",
         "type": "object"
       },
       "Run": {
@@ -2376,6 +2513,84 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/admin/limit": {
+      "put": {
+        "operationId": "budget_api_v1_admin_limit_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Limit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Limit"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Budget"
+      }
+    },
+    "/api/v1/admin/profile": {
+      "get": {
+        "operationId": "profile_api_v1_admin_profile_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Profile"
+      }
+    },
+    "/api/v1/admin/roster": {
+      "get": {
+        "operationId": "roster_api_v1_admin_roster_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Roster"
+                  },
+                  "title": "Response Roster Api V1 Admin Roster Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Roster"
+      }
+    },
     "/api/v1/agents": {
       "get": {
         "operationId": "search_api_v1_agents_get",

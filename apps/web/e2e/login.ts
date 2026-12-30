@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs'
 
 type Account = {id:string; username:string; credentials:[{value:string}]}
 
-export function accounts(): Record<'admin'|'operator'|'viewer'|'approver',Account> {
+export function accounts(): Record<'admin'|'operator'|'viewer'|'approver'|'auditor',Account> {
   const path = process.env.REALM_PATH
   if (!path) throw new Error('Use make demo or the isolated browser suite')
   const users:Account[] = JSON.parse(readFileSync(path,'utf8')).users
@@ -12,7 +12,7 @@ export function accounts(): Record<'admin'|'operator'|'viewer'|'approver',Accoun
     if (!user) throw Error('Missing lab user ' + name)
     return user
   }
-  return {operator:account('operator'),admin:account('admin'),
+  return {get auditor(){return account('auditor')},operator:account('operator'),admin:account('admin'),
     viewer:account('viewer'),approver:account('approver')}
 }
 

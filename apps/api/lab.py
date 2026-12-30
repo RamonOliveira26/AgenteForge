@@ -4,6 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Header, HTTPException, Query, Request, Response
 
 from apps.api.contracts import CaseID, Contract, Event, Events, Incident, Page, Run
+from apps.api.governance import budget_check
 from apps.api.mutations import claim
 from apps.api.permissions import authorize
 from packages.core.investigation import Report, Source
@@ -98,6 +99,7 @@ def lab_routes(config: Settings) -> APIRouter:
             ):
                 raise HTTPException(403)
             org = target["id"]
+            budget_check(conn,org)
             admit(conn,org)
             created = conn.execute("""
                 INSERT INTO runs (tenant_id, workflow_version_id, incident_id, strategy, key, body_hash, requested_by,request_ticket)
@@ -181,6 +183,7 @@ def lab_routes(config: Settings) -> APIRouter:
                     raise HTTPException(404)
                 if parent["state"] not in {"failed", "succeeded", "cancelled", "expired"}:
                     raise HTTPException(409)
+                budget_check(conn,actor.tenant_id)
                 admit(conn,actor.tenant_id)
                 row = conn.execute("""
                     INSERT INTO runs (tenant_id,workflow_version_id,incident_id,strategy,

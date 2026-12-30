@@ -31,7 +31,7 @@ def migrate() -> None:
         realm = Path("/run/forge-realm.json")
         if realm.exists():
             mapping = {"operator": ("Aurora","Operator"), "approver": ("Aurora","Approver"),
-                       "viewer": ("Boreal","Viewer"), "admin": ("Aurora","Admin")}
+                       "viewer": ("Boreal","Viewer"), "admin": ("Aurora","Admin"),"auditor":("Aurora","Auditor")}
             for account in json.loads(realm.read_text())["users"]:
                 tenant, role = mapping[account["username"]]
                 issuer = "http://127.0.0.1:18180/realms/forge"

@@ -1,4 +1,5 @@
 """Disposable Keycloak plus the actual lab login and cookie path."""
+import json
 import os
 import secrets
 import subprocess
@@ -20,7 +21,7 @@ def main(pattern: str = 'identity.spec.ts') -> None:
         setup(path)
         provision(realm)
         env = {k: v for k, v in os.environ.items() if k not in
-               {"DB_PASSWORD", "QUEUE_PASSWORD", "APP_PASSWORD"}}
+               {"DB_PASSWORD", "QUEUE_PASSWORD", "APP_PASSWORD", "INVITE_SECRET"}}
         env.update(LAB_API_PORT="0", REALM_PATH=realm.as_posix())
 
         def run(*args: str) -> str:
@@ -60,6 +61,12 @@ assert not json.load(urlopen(request))['authenticated']
 """)
             subprocess.run(["node", "node_modules/@playwright/test/cli.js", "test",
                             pattern], cwd="apps/web", env=env, check=True)
+            logs = run("logs", "--no-color", "api", "worker", "identity", "tickets", "readers")
+            values = [line.partition("=")[2] for line in path.read_text().splitlines() if "=" in line]
+            values.extend(user["credentials"][0]["value"] for user in json.loads(realm.read_text())["users"])
+            if any(value and value in logs for value in values):
+                raise RuntimeError("Lab credential in service logs")
+            print("Service log credential check passed")
         except (subprocess.CalledProcessError, RuntimeError):
             print(run("ps", "--format", "{{.Service}} {{.State}}"), file=sys.stderr)
             raise

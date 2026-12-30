@@ -4,6 +4,7 @@ import {Dashboard} from './Dashboard'
 import {Approvals} from './Approvals'
 import {Runs} from './Runs'
 import {Flows} from './Flows'
+import {Governance} from './Governance'
 import {Agents} from './Agents'
 import {Investigation} from './Investigation'
 import type {components} from './schema'
@@ -121,6 +122,7 @@ function Area({route,access,locale}:ViewProps&{route:string}) {
   const pt=locale==='pt-BR'
   if(route==='workflows')return <Flows locale={locale} access={access}/>
   if(route==='approvals')return <Approvals locale={locale} access={access}/>
+  if(route==='admin')return <Governance locale={locale} access={access}/>
   if(route==='agents')return <Agents access={access} locale={locale}/>
   if(route==='overview')return <><Dashboard locale={locale} access={access}/><Investigation locale={locale} execute={access.permissions.includes('execute')}/></>
   if(route==='runs')return <Runs locale={locale} access={access}/>

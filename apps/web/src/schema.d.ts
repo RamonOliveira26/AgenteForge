@@ -4,6 +4,57 @@
  */
 
 export interface paths {
+    "/api/v1/admin/limit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Budget */
+        put: operations["budget_api_v1_admin_limit_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Profile */
+        get: operations["profile_api_v1_admin_profile_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/roster": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Roster */
+        get: operations["roster_api_v1_admin_roster_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/agents": {
         parameters: {
             query?: never;
@@ -1323,6 +1374,13 @@ export interface components {
             /** Units */
             units: number | null;
         };
+        /** Limit */
+        Limit: {
+            /** Expected */
+            expected: number;
+            /** Token Limit */
+            token_limit: number;
+        };
         /** Log */
         Log: {
             /** Items */
@@ -1382,6 +1440,31 @@ export interface components {
             revision: number;
             /** Ticket */
             ticket: boolean;
+        };
+        /** Profile */
+        Profile: {
+            /** Amount */
+            amount: string | null;
+            /** Configured */
+            configured: {
+                [key: string]: boolean;
+            };
+            /** Currency */
+            currency: string | null;
+            /** Estimated Tokens */
+            estimated_tokens: number;
+            /** Healthy */
+            healthy: boolean;
+            /** Measured Tokens */
+            measured_tokens: number;
+            /** Model */
+            model: string;
+            /** Provider */
+            provider: string;
+            /** Scopes */
+            scopes: string[];
+            /** Token Limit */
+            token_limit: number;
         };
         /** Prompt */
         Prompt: {
@@ -1603,6 +1686,18 @@ export interface components {
              * Format: uuid
              */
             workflow_id: string;
+        };
+        /** Roster */
+        Roster: {
+            /** Roles */
+            roles: ("Admin" | "Builder" | "Operator" | "Approver" | "Auditor" | "Viewer")[];
+            /** Status */
+            status: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
         };
         /** Run */
         Run: {
@@ -1878,6 +1973,79 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    budget_api_v1_admin_limit_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Limit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Limit"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    profile_api_v1_admin_profile_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+        };
+    };
+    roster_api_v1_admin_roster_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Roster"][];
+                };
+            };
+        };
+    };
     search_api_v1_agents_get: {
         parameters: {
             query?: {

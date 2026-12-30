@@ -12,6 +12,7 @@ from apps.api.audit import audit_routes
 from apps.api.auth import current, routes
 from apps.api.contracts import install_contracts
 from apps.api.dashboard import dashboard
+from apps.api.governance import governance
 from apps.api.guard import install_http
 from apps.api.inspection import inspection
 from apps.api.lab import lab_routes
@@ -66,6 +67,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.include_router(versions(config))
         app.include_router(usage_routes(config))
         app.include_router(dashboard(config))
+        app.include_router(governance(config))
         app.include_router(inspection(config))
         app.include_router(workflows(config))
         app.include_router(showcase(config))

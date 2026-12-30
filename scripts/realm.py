@@ -12,7 +12,7 @@ def provision(path: Path = REALM) -> None:
         return
     path.parent.mkdir(parents=True, exist_ok=True)
     users = []
-    for name in ("operator", "approver", "viewer", "admin"):
+    for name in ("operator", "approver", "viewer", "admin","auditor"):
         users.append({
             "id": str(uuid4()), "username": name, "enabled": True,
             "firstName": "Lab", "lastName": name.title(),
