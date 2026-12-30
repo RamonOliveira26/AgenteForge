@@ -16,6 +16,7 @@ from apps.api.members import LabDelivery, members
 from apps.api.prompts import prompts
 from apps.api.usage import usage_routes
 from apps.api.versions import versions
+from apps.api.workflows import workflows
 from packages.core.runtime import VERSION, Settings, log, ready
 
 
@@ -57,6 +58,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.include_router(prompts(config))
         app.include_router(versions(config))
         app.include_router(usage_routes(config))
+        app.include_router(workflows(config))
         app.include_router(audit_routes(config))
         app.include_router(registry(config))
 

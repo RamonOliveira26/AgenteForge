@@ -192,6 +192,56 @@
         "title": "Draft",
         "type": "object"
       },
+      "DraftGraph": {
+        "additionalProperties": false,
+        "properties": {
+          "graph": {
+            "$ref": "#/components/schemas/Graph"
+          },
+          "name": {
+            "pattern": "^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "graph"
+        ],
+        "title": "DraftGraph",
+        "type": "object"
+      },
+      "Edge": {
+        "additionalProperties": false,
+        "properties": {
+          "condition": {
+            "default": "always",
+            "enum": [
+              "always",
+              "supported",
+              "abstain"
+            ],
+            "title": "Condition",
+            "type": "string"
+          },
+          "source": {
+            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+            "title": "Source",
+            "type": "string"
+          },
+          "target": {
+            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "target"
+        ],
+        "title": "Edge",
+        "type": "object"
+      },
       "Edit": {
         "additionalProperties": false,
         "properties": {
@@ -209,6 +259,25 @@
           "expected_revision"
         ],
         "title": "Edit",
+        "type": "object"
+      },
+      "EditGraph": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_revision": {
+            "minimum": 1.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "graph": {
+            "$ref": "#/components/schemas/Graph"
+          }
+        },
+        "required": [
+          "expected_revision",
+          "graph"
+        ],
+        "title": "EditGraph",
         "type": "object"
       },
       "Event": {
@@ -274,6 +343,21 @@
         "title": "Events",
         "type": "object"
       },
+      "Expected": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_revision": {
+            "minimum": 1.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expected_revision"
+        ],
+        "title": "Expected",
+        "type": "object"
+      },
       "Export": {
         "additionalProperties": false,
         "properties": {
@@ -301,6 +385,53 @@
           "next_cursor"
         ],
         "title": "Export",
+        "type": "object"
+      },
+      "Graph": {
+        "additionalProperties": false,
+        "properties": {
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/Edge"
+            },
+            "maxItems": 96,
+            "title": "Edges",
+            "type": "array"
+          },
+          "entry": {
+            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+            "title": "Entry",
+            "type": "string"
+          },
+          "finish": {
+            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+            "title": "Finish",
+            "type": "string"
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/Node"
+            },
+            "maxItems": 32,
+            "minItems": 1,
+            "title": "Nodes",
+            "type": "array"
+          },
+          "step_limit": {
+            "default": 32,
+            "maximum": 96.0,
+            "minimum": 1.0,
+            "title": "Step Limit",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "nodes",
+          "edges",
+          "entry",
+          "finish"
+        ],
+        "title": "Graph",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -445,6 +576,84 @@
           "next_cursor"
         ],
         "title": "Log",
+        "type": "object"
+      },
+      "Node": {
+        "additionalProperties": false,
+        "properties": {
+          "inputs": {
+            "enum": [
+              "evidence",
+              "diagnosis",
+              "reviews"
+            ],
+            "title": "Inputs",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "agent",
+              "join",
+              "source",
+              "review"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "max_iterations": {
+            "default": 1,
+            "maximum": 3.0,
+            "minimum": 1.0,
+            "title": "Max Iterations",
+            "type": "integer"
+          },
+          "name": {
+            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+            "title": "Name",
+            "type": "string"
+          },
+          "outputs": {
+            "enum": [
+              "evidence",
+              "diagnosis",
+              "reviews"
+            ],
+            "title": "Outputs",
+            "type": "string"
+          },
+          "tools": {
+            "default": [],
+            "items": {
+              "enum": [
+                "metrics",
+                "logs",
+                "deployments"
+              ],
+              "type": "string"
+            },
+            "title": "Tools",
+            "type": "array"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "inputs",
+          "outputs"
+        ],
+        "title": "Node",
         "type": "object"
       },
       "Prompt": {
@@ -805,6 +1014,47 @@
           "next_action"
         ],
         "title": "Report",
+        "type": "object"
+      },
+      "Revision": {
+        "additionalProperties": false,
+        "properties": {
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "graph": {
+            "$ref": "#/components/schemas/Graph"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "pattern": "^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$",
+            "title": "Name",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "workflow_id": {
+            "format": "uuid",
+            "title": "Workflow Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "graph",
+          "id",
+          "revision",
+          "workflow_id",
+          "digest"
+        ],
+        "title": "Revision",
         "type": "object"
       },
       "Run": {
@@ -1209,6 +1459,36 @@
           "version"
         ],
         "title": "Version",
+        "type": "object"
+      },
+      "Workflow": {
+        "additionalProperties": false,
+        "properties": {
+          "graph": {
+            "$ref": "#/components/schemas/Graph"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "pattern": "^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$",
+            "title": "Name",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "graph",
+          "id",
+          "revision"
+        ],
+        "title": "Workflow",
         "type": "object"
       }
     }
@@ -2817,6 +3097,194 @@
           }
         },
         "summary": "Usage"
+      }
+    },
+    "/api/v1/workflows": {
+      "post": {
+        "operationId": "create_api_v1_workflows_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftGraph"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Workflow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create"
+      }
+    },
+    "/api/v1/workflows/{workflow_id}": {
+      "put": {
+        "operationId": "update_api_v1_workflows__workflow_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditGraph"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Workflow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update"
+      }
+    },
+    "/api/v1/workflows/{workflow_id}/versions": {
+      "post": {
+        "operationId": "publish_api_v1_workflows__workflow_id__versions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Expected"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Revision"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Publish"
+      }
+    },
+    "/api/v1/workflows/{workflow_id}/versions/{version_id}": {
+      "get": {
+        "operationId": "version_api_v1_workflows__workflow_id__versions__version_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Version Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Revision"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Version"
       }
     },
     "/healthz": {

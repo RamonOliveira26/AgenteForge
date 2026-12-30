@@ -186,6 +186,41 @@ with local_scope(Settings()) as conn:
 """)
             assert sql("SELECT count(*) FROM reservations WHERE state='pending'")== "1"
             print("Preflight, eight concurrent reservations, pending, orphans and settlement passed")
+            active_version=json.loads(newer)["id"]
+            agent_node={"name":"review","kind":"agent","version":active_version,
+                        "inputs":"evidence","outputs":"diagnosis"}
+            base_graph={"nodes":[agent_node],"edges":[],"entry":"review","finish":"review"}
+            source={"name":"start","kind":"source","inputs":"evidence","outputs":"evidence"}
+            alternate={**base_graph,"entry":"start","nodes":[source,agent_node],
+                       "edges":[{"source":"start","target":"review"}]}
+            for index,graph in enumerate([base_graph,alternate]):
+                code,wf=call("admin","POST","/workflows",{"name":"demo"+str(index),"graph":graph})
+                assert code==201,code
+                draft_path="/workflows/"+json.loads(wf)["id"]
+                code,published=call("admin","POST",draft_path+"/versions",{"expected_revision":1})
+                assert code==201,code
+                immutable_path=draft_path+"/versions/"+json.loads(published)["id"]
+                assert call("viewer","GET",immutable_path)[0]==404
+                cases: list[dict[str,object]] = [
+                    {"version":str(uuid4())},{"tools":["metrics"]},{"version":version}
+                ]
+                for expected,patch in enumerate(cases,1):
+                    invalid={**base_graph,"nodes":[{**agent_node,**patch}]}
+                    assert call("admin","PUT",draft_path,{"expected_revision":expected,
+                                "graph":invalid})[0]==200
+                    assert call("admin","POST",draft_path+"/versions",
+                                {"expected_revision":expected+1})[0]==422
+                assert json.loads(call("admin","GET",immutable_path)[1])==json.loads(published)
+            # Give the Boreal fixture its own publishing permission. The foreign
+            # agent must still be unavailable even to an authorized publisher.
+            boreal_user = sql("SELECT id FROM users WHERE subject='"+users["viewer"]+"'")
+            sql(f"UPDATE memberships SET roles=ARRAY['Builder'] WHERE user_id='{boreal_user}'")
+            code, wf = call("viewer","POST","/workflows",{"name":"foreign","graph":base_graph})
+            assert code == 201, code
+            denied = "/workflows/" + json.loads(wf)["id"] + "/versions"
+            assert call("viewer","POST",denied,{"expected_revision":1})[0] == 422
+            sql(f"UPDATE memberships SET roles=ARRAY['Viewer'] WHERE user_id='{boreal_user}'")
+            print("Two workflows, revision stability, tools, disabled and cross-tenant references passed")
             token = issue(users["viewer"])
             sql("UPDATE invitations SET expires_at=now()-interval '1 minute'")
             assert call("viewer","POST","/invitations/redeem",{"token":token})[0] == 409
