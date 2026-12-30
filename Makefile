@@ -35,3 +35,7 @@ demo: up
 
 smoke:
 	$(PYTHON) scripts/quality.py smoke
+
+.PHONY: benchmark-agents
+benchmark-agents:
+	$(PYTHON) scripts/quality.py benchmark $(BENCH_ARGS)

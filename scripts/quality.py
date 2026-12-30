@@ -73,6 +73,11 @@ def check() -> None:
 
 def main() -> None:
     match sys.argv[1:]:
+        case ["benchmark", *args]:
+            try:
+                run("uv","run","--no-sync","python","-m","evals.benchmark",*args)
+            except subprocess.CalledProcessError as exc:
+                raise SystemExit(exc.returncode) from None
         case ["setup"]:
             setup()
             run("uv", "sync", "--locked", "--no-install-workspace")
