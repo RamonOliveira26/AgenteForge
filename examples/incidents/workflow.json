@@ -1,0 +1,52 @@
+{
+  "name": "triage-v1",
+  "agents": {
+    "single": [
+      "logs",
+      "metrics",
+      "deployments",
+      "procedures"
+    ],
+    "logs": [
+      "logs",
+      "deployments",
+      "procedures"
+    ],
+    "metrics": [
+      "metrics"
+    ],
+    "reporter": []
+  },
+  "tools": [
+    {
+      "name": "logs",
+      "purpose": "Read synthetic logs",
+      "timeout_ms": 4500,
+      "max_bytes": 32768
+    },
+    {
+      "name": "metrics",
+      "purpose": "Read synthetic metrics",
+      "timeout_ms": 4500,
+      "max_bytes": 32768
+    },
+    {
+      "name": "deployments",
+      "purpose": "Read synthetic deployments",
+      "timeout_ms": 4500,
+      "max_bytes": 32768
+    },
+    {
+      "name": "procedures",
+      "purpose": "Read synthetic procedures",
+      "timeout_ms": 4500,
+      "max_bytes": 32768
+    },
+    {
+      "name": "ticket",
+      "purpose": "Request a simulated ticket after approval",
+      "timeout_ms": 4500,
+      "max_bytes": 32768
+    }
+  ]
+}

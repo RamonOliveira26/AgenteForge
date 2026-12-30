@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Name = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,39}$")]
 Port = Literal["evidence", "diagnosis", "reviews"]
-Tool = Literal["metrics", "logs", "deployments"]
+Tool = Literal["metrics", "logs", "deployments", "procedures"]
 
 
 class Strict(BaseModel):

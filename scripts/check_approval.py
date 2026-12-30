@@ -21,12 +21,14 @@ def verify_approvals(base: str, cookie: str, run: Callable[..., str]) -> None:
     run("up", "-d", "--wait", "worker")
     workflow = get("/api/v1/lab")["workflow_version_id"]
 
-    def ask(key: str, incident: str = "INC-001") -> str:
+    def ask(
+        key: str, incident: str = "INC-001", strategy: str = "multi", request_ticket: bool = True
+    ) -> str:
         data = {
             "incident_id": incident,
             "workflow_version_id": workflow,
-            "strategy": "multi",
-            "request_ticket": True,
+            "strategy": strategy,
+            "request_ticket": request_ticket,
         }
         req = Request(
             base + "/api/v1/runs",
@@ -212,6 +214,61 @@ assert db.execute("SELECT action FROM actions WHERE receipt=? ORDER BY action",(
     assert sql(f"SELECT status FROM approvals WHERE run_id='{removed}'") == "invalid"
     assert sql(f"SELECT count(*) FROM events WHERE run_id='{removed}' AND kind='ticket'") == "0"
     print("Concurrent approval and refusal, expiry, self-denial and revocation before use passed")
+
+    admin_handle = secrets.token_urlsafe(48)
+    admin_digest = hashlib.sha256(admin_handle.encode()).hexdigest()
+    sql(f"""INSERT INTO web_sessions(id,issuer,subject)
+        SELECT '{admin_digest}',issuer,subject FROM users u JOIN memberships m ON u.id=m.user_id
+        WHERE 'Admin'=ANY(m.roles) AND u.issuer LIKE 'http%' LIMIT 1""")
+
+    def install() -> dict[str, Any]:
+        admin = "af_session=" + admin_handle
+        with urlopen(Request(base + "/api/v1/csrf", headers={"Cookie": admin}), timeout=10) as resp:
+            csrf = json.load(resp)["token"]
+        req = Request(
+            base + "/api/v1/showcase",
+            data=b"{}",
+            headers={
+                "Cookie": admin,
+                "Content-Type": "application/json",
+                "Origin": "http://127.0.0.1:5173",
+                "Idempotency-Key": secrets.token_hex(16),
+                "X-CSRF-Token": csrf,
+            },
+        )
+        with urlopen(req, timeout=30) as reply:
+            return dict(json.load(reply))
+
+    initial = install()
+    assert install() == initial
+    workflow = initial["workflow_version_id"]
+    assert sql("SELECT count(*) FROM workflow_versions WHERE name='triage-v1'") == "1"
+    sql("UPDATE memberships SET status='active' WHERE 'Approver'=ANY(roles)")
+    run("up", "-d", "--wait", "readers", "tickets", "worker")
+    for index in range(1, 4):
+        current = ask(f"show-{index}", f"INC-{index:03}")
+        if index != 2:
+            until(current, "waiting_approval")
+            proposal = sql("SELECT id||'|'||digest FROM approvals WHERE status='waiting'")
+            assert choose(proposal, "approved" if index == 1 else "denied") == 200
+        until(current, "succeeded")
+        report = get("/api/v1/runs/" + current + "/report")
+        assert report["action"] == ("created" if index == 1 else "none")
+        if index == 2:
+            assert report["confidence"] == "unknown"
+        single = ask(f"solo-{index}", f"INC-{index:03}", "single", False)
+        until(single, "succeeded")
+        solo = get("/api/v1/runs/" + single + "/report")
+        assert solo["citations"] == report["citations"]
+        assert solo["finding"] == report["finding"]
+
+        def sources(identifier: str) -> str:
+            return sql(
+                f"SELECT source_id,digest FROM run_sources WHERE run_id='{identifier}' ORDER BY source_id"
+            )
+
+        assert sources(current) == sources(single) and "procedure-triage-v1" in sources(single)
+    print("Idempotent showcase, three scenarios, decisions and source parity passed")
 
 
 if __name__ == "__main__":

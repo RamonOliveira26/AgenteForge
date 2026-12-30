@@ -11,7 +11,7 @@ from packages.core.investigation import Report, Rules, Source
 Specialty = Literal["logs", "metrics"]
 TASKS: dict[Specialty, frozenset[str]] = {
     "logs": frozenset(
-        {"schema_changed", "consumer_rejected", "sink_unavailable", "sink_recovered"}
+        {"schema_changed", "consumer_rejected", "sink_unavailable", "sink_recovered", "runbook"}
     ),
     "metrics": frozenset({"queue_depth", "cpu_spike"}),
 }

@@ -66,7 +66,7 @@ def collaborate(conn: Connection, config: Settings, run: dict[str, Any], version
     if config.inference == "ollama":
         raise GenerationError("policy")
     key = (run["tenant_id"], run["id"])
-    graph = team(version)
+    graph = run.get("graph") or team(version)
     with local_scope(config) as ledger:
         charge(ledger,key,len(json.dumps(run['sources']).encode())+512,5,limits_for(ledger,key))
     evidence, conflicts = normalize(minimal([Source.model_validate(item) for item in run["sources"]]))

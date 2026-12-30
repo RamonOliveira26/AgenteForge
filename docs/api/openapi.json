@@ -780,6 +780,26 @@
         "title": "Incident",
         "type": "object"
       },
+      "Installation": {
+        "additionalProperties": false,
+        "properties": {
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "workflow_version_id": {
+            "format": "uuid",
+            "title": "Workflow Version Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workflow_version_id",
+          "digest"
+        ],
+        "title": "Installation",
+        "type": "object"
+      },
       "Invitation": {
         "additionalProperties": false,
         "properties": {
@@ -921,7 +941,8 @@
               "enum": [
                 "metrics",
                 "logs",
-                "deployments"
+                "deployments",
+                "procedures"
               ],
               "type": "string"
             },
@@ -3796,6 +3817,24 @@
           }
         },
         "summary": "Usage"
+      }
+    },
+    "/api/v1/showcase": {
+      "post": {
+        "operationId": "provision_api_v1_showcase_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Installation"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Provision"
       }
     },
     "/api/v1/tools": {

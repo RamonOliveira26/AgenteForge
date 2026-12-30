@@ -10,6 +10,7 @@ from redis.exceptions import RedisError
 from apps.worker.approval import expire, resume_action, wait_for_action
 from apps.worker.baseline import investigate
 from apps.worker.delivery import poll
+from apps.worker.inputs import scoped_inputs
 from apps.worker.specialists import collaborate
 from packages.core.execution import Payload, compile_plan
 from packages.core.graph import Graph, Node
@@ -59,6 +60,7 @@ def execute_plan(conn: Connection,config: Settings,run: dict[str,Any]) -> Report
     """,(run["id"],)).fetchone()
     if not pinned:
         raise GenerationError("policy")
+    scoped_inputs(conn,run)
     if run["strategy"]=="multi":
         return collaborate(conn,config,run,pinned["version_id"])
     node=Node(name="investigator",version=pinned["version_id"],kind="agent",
