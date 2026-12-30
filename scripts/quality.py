@@ -59,7 +59,7 @@ def suites_for(phase: int) -> list[str]:
 
 def check() -> None:
     run("uv", "lock", "--check")
-    for command in (["ruff", "check", "apps", "packages", "scripts", "tests"], ["mypy"],
+    for command in (["ruff", "check", "apps", "packages", "scripts", "tests", "evals"], ["mypy"],
                     ["pytest", "-q"], ["python", "-m", "scripts.schema", "--check"]):
         run("uv", "run", "--no-sync", *command)
     types = WEB / "src/schema.d.ts"
