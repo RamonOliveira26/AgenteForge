@@ -7,7 +7,7 @@ from psycopg.errors import UndefinedTable
 from psycopg.types.json import Jsonb
 from redis.exceptions import RedisError
 
-from apps.worker.approval import wait_for_action
+from apps.worker.approval import expire, resume_action, wait_for_action
 from apps.worker.baseline import investigate
 from apps.worker.delivery import poll
 from apps.worker.specialists import collaborate
@@ -131,10 +131,12 @@ def consume(config: Settings,run_id: UUID,generation: int) -> bool:
         report=None
         try:
             limits_for(conn,key)
-            report=execute_plan(conn,config,run)
-            if wait_for_action(conn,config,run,report):
-                report=None
-                state='waiting_approval'
+            report=resume_action(conn,config,run)
+            if report is None:
+                report=execute_plan(conn,config,run)
+                if wait_for_action(conn,config,run,report):
+                    report=None
+                    state="waiting_approval"
         except GenerationError as exc:
             transition=decide(Limits(run["deadline"]),datetime.now(UTC),exc.kind,lease.fence)
             state=transition.state
@@ -168,6 +170,7 @@ def tick(config: Settings) -> bool:
     if config.profile == "lab" and config.local_demo:
         try:
             with turn(config):
+                expire(config)
                 awaken(config)
                 poll(config,CONSUMER,lambda job,seq: consume(config,job,seq))
         except LostLease:

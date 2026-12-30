@@ -110,6 +110,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pending */
+        get: operations["pending_api_v1_approvals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approvals/{request_id}/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide */
+        post: operations["decide_api_v1_approvals__request_id__decisions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/audit": {
         parameters: {
             query?: never;
@@ -868,6 +902,20 @@ export interface components {
             prompt: components["schemas"]["Prompt"];
             settings: components["schemas"]["Publish"];
         };
+        /** Decision */
+        Decision: {
+            /** Digest */
+            digest: string;
+            /** Expected Version */
+            expected_version: number;
+            /** Reason */
+            reason: string;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "approved" | "denied";
+        };
         /** Draft */
         Draft: {
             input_schema: components["schemas"]["Shape"];
@@ -1058,6 +1106,13 @@ export interface components {
             /** Version */
             version?: string | null;
         };
+        /** Outcome */
+        Outcome: {
+            /** Code */
+            code: number;
+            /** Status */
+            status: string;
+        };
         /** Prompt */
         Prompt: {
             /** Example */
@@ -1229,6 +1284,45 @@ export interface components {
             /** Next Action */
             next_action: string;
         };
+        /** Review */
+        Review: {
+            args: components["schemas"]["Ticket"];
+            /** Digest */
+            digest: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Justification */
+            justification: string;
+            /**
+             * Requester
+             * Format: uuid
+             */
+            requester: string;
+            /** Risk */
+            risk: string;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Status */
+            status: string;
+            /** Version */
+            version: number;
+            /**
+             * Workflow Version Id
+             * Format: uuid
+             */
+            workflow_version_id: string;
+        };
         /** Revision */
         Revision: {
             /** Digest */
@@ -1391,6 +1485,16 @@ export interface components {
              * @constant
              */
             type: "array";
+        };
+        /** Ticket */
+        Ticket: {
+            /** Incident Id */
+            incident_id: string;
+            /**
+             * Operation
+             * @constant
+             */
+            operation: "request_reprocessing";
         };
         /** UsageReport */
         UsageReport: {
@@ -1764,6 +1868,63 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Target"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pending_api_v1_approvals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Review"][];
+                };
+            };
+        };
+    };
+    decide_api_v1_approvals__request_id__decisions_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+            };
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Decision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Outcome"];
                 };
             };
             /** @description Validation Error */

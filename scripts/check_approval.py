@@ -69,6 +69,88 @@ def verify_approvals(base: str, cookie: str, run: Callable[..., str]) -> None:
     assert sql("SELECT count(*) FROM events WHERE kind IN ('report','ticket')") == "0"
     print("Approval interruption, restart, stable snapshot and released worker passed")
 
+    import hashlib
+    import secrets
+    from concurrent.futures import ThreadPoolExecutor
+    from urllib.error import HTTPError
+
+    handle = secrets.token_urlsafe(48)
+    digest = hashlib.sha256(handle.encode()).hexdigest()
+    sql(f"""INSERT INTO web_sessions(id,issuer,subject)
+        SELECT '{digest}',issuer,subject FROM users u JOIN memberships m ON m.user_id=u.id
+        WHERE 'Approver'=ANY(m.roles) AND u.issuer LIKE 'http%' LIMIT 1""")
+    approver = "af_session=" + handle
+
+    def choose(approval: str, verdict: str, who: str = approver) -> int:
+        with urlopen(
+            Request(base + "/api/v1/csrf", headers={"Cookie": who}), timeout=10
+        ) as response:
+            proof = json.load(response)["token"]
+        data = {
+            "verdict": verdict,
+            "reason": "Synthetic review",
+            "expected_version": 1,
+            "digest": approval[37:],
+        }
+        req = Request(
+            base + "/api/v1/approvals/" + approval[:36] + "/decisions",
+            data=json.dumps(data).encode(),
+            headers={
+                "Cookie": who,
+                "Content-Type": "application/json",
+                "Origin": "http://127.0.0.1:5173",
+                "Idempotency-Key": secrets.token_hex(12),
+                "X-CSRF-Token": proof,
+            },
+        )
+        try:
+            with urlopen(req, timeout=30) as reply:
+                return int(reply.status)
+        except HTTPError as error:
+            return error.code
+
+    assert choose(saved, "approved", cookie) == 403
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        responses = list(pool.map(lambda verdict: choose(saved, verdict), ["approved", "denied"]))
+    assert sorted(responses) == [200, 409], responses
+    until(paused, "succeeded")
+    assert sql("SELECT count(*) FROM decision_log WHERE verdict IN ('approved','denied')") == "1"
+    assert sql("SELECT count(*) FROM audit_log WHERE action='approval.decision'") == "3"
+    assert sql("SELECT count(*) FROM events WHERE kind='report'") == "1"
+    late = ask("late")
+    until(late, "waiting_approval")
+    run("stop", "worker")
+    item = sql("SELECT id||'|'||digest FROM approvals WHERE status='waiting'")
+    sql("UPDATE approvals SET expires_at=now()-interval '1 second' WHERE status='waiting'")
+    assert choose(item, "approved") == 410
+    run("up", "-d", "--wait", "worker")
+    until(late, "succeeded")
+    forgotten = ask("forgotten")
+    until(forgotten, "waiting_approval")
+    sql("UPDATE approvals SET expires_at=now()-interval '1 second' WHERE status='waiting'")
+    until(forgotten, "succeeded")
+    assert sql(f"SELECT status FROM approvals WHERE run_id='{forgotten}'") == "expired"
+    changed = ask("changed")
+    until(changed, "waiting_approval")
+    item = sql("SELECT id||'|'||digest FROM approvals WHERE status='waiting'")
+    sql(
+        "UPDATE approvals SET args=jsonb_set(args,'{incident_id}',to_jsonb('INC-003'::text)) WHERE status='waiting'"
+    )
+    assert choose(item, "approved") == 409
+    until(changed, "succeeded")
+    assert sql(f"SELECT status FROM approvals WHERE run_id='{changed}'") == "invalid"
+    removed = ask("revoke")
+    until(removed, "waiting_approval")
+    run("stop", "worker")
+    item = sql("SELECT id||'|'||digest FROM approvals WHERE status='waiting'")
+    assert choose(item, "approved") == 200
+    sql("UPDATE memberships SET status='disabled' WHERE 'Approver'=ANY(roles)")
+    run("up", "-d", "--wait", "worker")
+    until(removed, "succeeded")
+    assert sql(f"SELECT status FROM approvals WHERE run_id='{removed}'") == "invalid"
+    assert sql(f"SELECT count(*) FROM events WHERE run_id='{removed}' AND kind='ticket'") == "0"
+    print("Concurrent approval and refusal, expiry, self-denial and revocation before use passed")
+
 
 if __name__ == "__main__":
     from check_storage import main
