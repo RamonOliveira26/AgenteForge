@@ -53,7 +53,9 @@ def main() -> int:
         return 0 if ready(worker.config) else 1
     from apps.worker.investigation import tick as investigate
 
-    if os.getenv("AF_LAB_HEARTBEAT") == "1" and worker.config.profile == "lab":
+    if os.getenv("AF_WORKER_HEARTBEAT") == "1" or (
+        os.getenv("AF_LAB_HEARTBEAT") == "1" and worker.config.profile == "lab"
+    ):
         worker.heartbeat = Path("/tmp/agentforge-worker-ready")
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, worker.shutdown)

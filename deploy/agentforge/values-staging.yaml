@@ -1,0 +1,8 @@
+profile: staging
+bindings:
+  runtime: af-staging-runtime
+  migration: af-staging-migration
+replicas:
+  api: 2
+  worker: 1
+  web: 2

@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "profile": {
+      "type": "string",
+      "enum": [
+        "lab",
+        "staging",
+        "production"
+      ]
+    },
+    "images": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "api": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9.:/_-]+(:[a-zA-Z0-9._-]+|@sha256:[a-f0-9]{64})$"
+        },
+        "worker": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9.:/_-]+(:[a-zA-Z0-9._-]+|@sha256:[a-f0-9]{64})$"
+        },
+        "web": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9.:/_-]+(:[a-zA-Z0-9._-]+|@sha256:[a-f0-9]{64})$"
+        },
+        "migrate": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9.:/_-]+(:[a-zA-Z0-9._-]+|@sha256:[a-f0-9]{64})$"
+        }
+      },
+      "required": [
+        "api",
+        "worker",
+        "web",
+        "migrate"
+      ]
+    },
+    "replicas": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "api": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "worker": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "web": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+        }
+      },
+      "required": [
+        "api",
+        "worker",
+        "web"
+      ]
+    },
+    "bindings": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "runtime": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,40}$"
+        },
+        "migration": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,40}$"
+        }
+      },
+      "required": [
+        "runtime",
+        "migration"
+      ]
+    },
+    "fixtures": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,40}$"
+    },
+    "installMigration": {
+      "type": "boolean"
+    },
+    "labAuth": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "profile",
+    "images",
+    "replicas",
+    "bindings",
+    "fixtures",
+    "installMigration",
+    "labAuth"
+  ]
+}

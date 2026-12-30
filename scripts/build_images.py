@@ -89,6 +89,14 @@ def prepare(root: Path, release: bool) -> str:
         dest.write_bytes(data)
     if not all((root / file).is_file() for file in EXACT):
         raise ValueError("Missing build input")
+    if status:
+        for item in sorted(Path("deploy/agentforge").rglob("*")):
+            if item.is_file():
+                if item.is_symlink() or not item.resolve().is_relative_to(Path.cwd()):
+                    raise ValueError("Unsafe chart input")
+                digest.update(
+                    item.as_posix().encode() + b"\0" + hashlib.sha256(item.read_bytes()).digest()
+                )
     return ref if not status else "preview-" + digest.hexdigest()
 
 

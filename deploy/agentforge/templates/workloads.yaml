@@ -1,0 +1,199 @@
+{{- $v := .Values -}}
+{{- $lab := eq $v.profile "lab" -}}
+{{- if not $lab -}}
+  {{- if $v.labAuth }}{{ fail "lab identity disabled outside lab" }}{{ end -}}
+  {{- range $ref := $v.images -}}
+    {{- if not (regexMatch "^[a-z0-9.-]+(:[0-9]+)?/[a-z0-9._/-]+@sha256:[a-f0-9]{64}$" $ref) }}{{ fail "external images require repository and digest" }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- if eq $v.bindings.runtime $v.bindings.migration }}{{ fail "use distinct database identities" }}{{ end }}
+{{- $release := .Release.Name -}}
+{{- $revision := .Release.Revision -}}
+{{- range $role := list "api" "worker" "web" "migrate" }}
+{{- $job := eq $role "migrate" }}
+{{- if or (not $job) $v.installMigration }}
+{{- $web := eq $role "web" }}
+{{- $http := or $web (eq $role "api") }}
+{{- $id := printf "%s-%s" $release $role }}
+{{- $port := ternary 8080 8100 $web }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $id }}
+automountServiceAccountToken: false
+{{ if $http }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $id }}
+spec:
+  selector:
+    app.kubernetes.io/instance: {{ $release }}
+    app.kubernetes.io/component: {{ $role }}
+  ports:
+    - name: http
+      port: {{ $port }}
+      targetPort: http
+{{ end }}
+---
+apiVersion: {{ ternary "batch/v1" "apps/v1" $job }}
+kind: {{ ternary "Job" "Deployment" $job }}
+metadata:
+  name: {{ $id }}{{ if $job }}-{{ $revision }}{{ end }}
+  labels:
+    app.kubernetes.io/instance: {{ $release }}
+    app.kubernetes.io/component: {{ $role }}
+spec:
+  {{ if $job }}
+  backoffLimit: 0
+  activeDeadlineSeconds: 300
+  {{ else }}
+  replicas: {{ index $v.replicas $role }}
+  revisionHistoryLimit: 3
+  progressDeadlineSeconds: 360
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ $release }}
+      app.kubernetes.io/component: {{ $role }}
+  {{ end }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/instance: {{ $release }}
+        app.kubernetes.io/component: {{ $role }}
+    spec:
+      restartPolicy: {{ ternary "Never" "Always" $job }}
+      serviceAccountName: {{ $id }}
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: {{ ternary 150 40 (eq $role "worker") }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      {{ if not $job }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ $release }}
+              app.kubernetes.io/component: {{ $role }}
+      {{ end }}
+      containers:
+        - name: {{ $role }}
+          image: {{ index $v.images $role | quote }}
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests: {cpu: 50m, memory: {{ ternary "16Mi" "128Mi" $web }}}
+            limits: {cpu: "1", memory: {{ ternary "96Mi" "512Mi" $web }}}
+          {{ if not $web }}
+          env:
+            - name: AF_PROFILE
+              value: {{ $v.profile | quote }}
+            - name: AF_LOCAL_DEMO
+              value: {{ $lab | quote }}
+            {{ if eq $role "worker" }}
+            - name: AF_WORKER_HEARTBEAT
+              value: "1"
+            {{ end }}
+            {{ if eq $role "api" }}
+            - name: AF_LAB_OIDC
+              value: {{ $v.labAuth | quote }}
+            {{ end }}
+            - name: AF_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ ternary $v.bindings.migration $v.bindings.runtime $job }}
+                  key: database-url
+            {{ if $job }}
+            - name: AF_RUNTIME_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $v.bindings.migration }}
+                  key: runtime-password
+            {{ else }}
+            - name: AF_REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $v.bindings.runtime }}
+                  key: redis-url
+            {{ end }}
+            {{ if not $lab }}
+            - name: AF_INFERENCE
+              value: ollama
+            {{ range $setting := list "AF_LOCAL_MODEL" "AF_LOCAL_DIGEST" "AF_OLLAMA_ENDPOINT" }}
+            - name: {{ $setting }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $v.bindings.runtime }}
+                  key: {{ $setting }}
+            {{ end }}
+            {{ end }}
+          {{ end }}
+          {{ if $http }}
+          ports:
+            - name: http
+              containerPort: {{ $port }}
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+          {{ range $kind := list "startupProbe" "livenessProbe" "readinessProbe" }}
+          {{ $kind }}:
+            httpGet:
+              path: {{ ternary "/readyz" "/healthz" (eq $kind "readinessProbe") }}
+              port: http
+              httpHeaders:
+                - name: Host
+                  value: "127.0.0.1"
+            failureThreshold: {{ ternary 30 3 (eq $kind "startupProbe") }}
+            periodSeconds: 5
+            timeoutSeconds: 4
+          {{ end }}
+          {{ else if not $job }}
+          {{ range $probe := list "startupProbe" "readinessProbe" }}
+          {{ $probe }}:
+            exec:
+              command: ["python","-S","-c","import os,time,sys; age=time.time()-os.stat('/tmp/agentforge-worker-ready').st_mtime; sys.exit(0 if 0 <= age < 30 else 1)"]
+            failureThreshold: {{ ternary 40 3 (eq $probe "startupProbe") }}
+            periodSeconds: 5
+            timeoutSeconds: 5
+          {{ end }}
+          livenessProbe:
+            exec:
+              command: ["python","-S","-c","import os; os.kill(1,0)"]
+            periodSeconds: 20
+            timeoutSeconds: 4
+          {{ end }}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            {{ if and $lab (or $job (eq $role "api")) }}
+            - {name: fixtures, mountPath: /srv/examples/incidents, readOnly: true}
+            {{ end }}
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}
+        {{ if and $lab (or $job (eq $role "api")) }}
+        - name: fixtures
+          configMap:
+            name: {{ $v.fixtures }}
+        {{ end }}
+{{- end }}
+{{- end }}

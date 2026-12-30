@@ -1,0 +1,16 @@
+profile: lab
+images:
+  api: agentforge-api:local
+  worker: agentforge-worker:local
+  web: agentforge-web:local
+  migrate: agentforge-migrate:local
+replicas:
+  api: 1
+  worker: 1
+  web: 1
+bindings:
+  runtime: af-runtime
+  migration: af-migration
+fixtures: af-fixtures
+installMigration: true
+labAuth: false
