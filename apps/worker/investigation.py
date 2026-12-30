@@ -2,13 +2,15 @@
 from psycopg.errors import UndefinedTable
 from psycopg.types.json import Jsonb
 
-from packages.core.investigation import Investigator, Rules, Source
+from apps.worker.baseline import investigate
+from packages.core.investigation import Source
 from packages.core.policy import allowed
 from packages.core.runtime import Settings, ready
+from packages.models.base import GenerationError
 from packages.storage.scope import local_scope
 
 
-def consume(config: Settings, provider: Investigator) -> bool:
+def consume(config: Settings) -> bool:
     with local_scope(config) as conn:
         run = conn.execute("""
             SELECT r.id, r.tenant_id, r.requested_by, i.sources FROM runs r
@@ -41,7 +43,12 @@ def consume(config: Settings, provider: Investigator) -> bool:
         conn.execute("""
             INSERT INTO events (tenant_id,run_id,sequence,kind) VALUES (%s,%s,2,'running')
         """, key)
-        report = provider.investigate([Source(**s) for s in run["sources"]])
+        try:
+            report = investigate(conn,config,*key,[Source(**s) for s in run["sources"]])
+        except (GenerationError, ValueError):
+            conn.execute("UPDATE runs SET state='failed',version=version+1 WHERE tenant_id=%s AND id=%s",key)
+            conn.execute("INSERT INTO events (tenant_id,run_id,sequence,kind) VALUES (%s,%s,3,'failed')",key)
+            return True
         conn.execute("""
             INSERT INTO events (tenant_id,run_id,sequence,kind,payload)
             VALUES (%s,%s,3,'report',%s),(%s,%s,4,'succeeded','{}')
@@ -57,7 +64,7 @@ def tick(config: Settings) -> bool:
         return False
     if config.profile == "lab" and config.local_demo:
         try:
-            consume(config, Rules())
+            consume(config)
         except UndefinedTable:
             return False
     return True

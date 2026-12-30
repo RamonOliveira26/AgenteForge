@@ -4,9 +4,11 @@ import json
 import os
 import secrets
 import subprocess
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from time import monotonic, sleep
 from typing import Any
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -15,7 +17,48 @@ from lab import setup
 from realm import provision
 
 
-def main() -> None:
+def verify_baseline(base: str,cookie: str,get: Callable[[str],Any],run: Callable[...,str]) -> None:
+    run("up","-d","--wait","worker")
+    workflow=get("/api/v1/lab")["workflow_version_id"]
+    causes=["schema_mismatch","insufficient_evidence","transient_destination"]
+    for n,cause in enumerate(causes,1):
+        post=Request(base+"/api/v1/runs",data=json.dumps({"incident_id":f"INC-{n:03}",
+                     "strategy":"single","workflow_version_id":workflow}).encode(),
+                     headers={"Idempotency-Key":str(n),"Cookie":cookie,
+                              "Origin":"http://127.0.0.1:5173","Content-Type":"application/json",
+                              "X-CSRF-Token":get("/api/v1/csrf")["token"]})
+        with urlopen(post,timeout=30) as response:
+            assert response.status==202
+            route=response.headers["Location"]
+        deadline=monotonic()+90
+        while monotonic()<deadline:
+            state=get(route)["state"]
+            if state=="succeeded":
+                break
+            assert state not in ("failed","cancelled","expired"),state
+            sleep(1)
+        else:
+            raise RuntimeError("Worker timed out")
+        report=get(route+"/report")
+        assert report["finding"]==cause and report["mode"]=="simulation"
+        assert (report["confidence"]=="unknown")== (n==2)
+        assert report["limitations"] and report["next_action"]
+        assert bool(report["citations"])==(n!=2)
+        usage=get(route+"/usage")["items"]
+        assert len(usage)==2 and all(r["measurement"]=="estimated" and r["units"]>0 for r in usage)
+
+    def sql(query: str) -> str:
+        return run("exec","-T","db","psql","-XAt","-U","forge","-c",query)
+
+    assert sql("""SELECT count(*) FROM run_agents r JOIN agent_versions v ON r.version_id=v.id
+        WHERE length(v.digest)=64 AND v.content->'settings'->>'model'='investigator'""")=="3"
+    assert sql("SELECT count(*) FROM usage_entries WHERE model='simulation/rules-v1'")=="6"
+    assert sql("SELECT count(*) FROM reservations WHERE state='settled'")=="3"
+    assert sql("SELECT count(*) FROM audit_log WHERE action='run.succeeded'")=="3"
+    print("Three synthetic cases, abstention, version, usage, reservations and audit passed")
+
+
+def main(baseline: bool=False) -> None:
     project = "af-db-" + secrets.token_hex(6)
     with TemporaryDirectory() as folder:
         path = Path(folder) / "lab.env"
@@ -60,6 +103,9 @@ def main() -> None:
                 INSERT INTO web_sessions(id,issuer,subject)
                 VALUES ('{digest}','http://127.0.0.1:18180/realms/forge','{account}')
             """)
+            if baseline:
+                verify_baseline(base,cookie,get,run)
+                return
             discovery = get("/api/v1/lab")
             assert len(discovery["incidents"]) == 3
             case = get("/api/v1/incidents/INC-001")

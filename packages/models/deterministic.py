@@ -1,5 +1,6 @@
 """Offline lab investigator. Input is an array of source records."""
 
+import json
 from collections.abc import Callable, Iterator
 from random import Random
 from time import monotonic
@@ -27,11 +28,12 @@ class Deterministic(Adapter):
         if self.fault in ("timeout", "unavailable"):
             raise GenerationError(self.fault)
         try:
-            sources = TypeAdapter(list[Source]).validate_json(request.user)
+            raw=json.loads(request.user)
+            sources = TypeAdapter(list[Source]).validate_json(raw if isinstance(raw,str) else request.user)
         except ValueError:
             raise GenerationError("invalid_request") from None
         report = Rules().investigate(sources)
-        text = report.model_dump_json() if request.output == "json" else report.finding
+        text = report.model_dump_json(exclude={"mode"}) if request.output == "json" else report.finding
         if self.fault == "invalid_json":
             text = "{"
         width = Random(self.seed).randint(4, 16)

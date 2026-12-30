@@ -94,7 +94,7 @@ def main() -> None:
             assert len(json.loads(call("admin","GET","/agents?q=queue")[1])["items"]) == 1
             assert call("admin","DELETE",route+"?expected_revision=2",{"archive":True})[0] == 200
             assert json.loads(call("admin","GET",route)[1])["state"] == "archived"
-            assert not json.loads(call("admin","GET","/agents")[1])["items"]
+            assert not json.loads(call("admin","GET","/agents?q=queue")[1])["items"]
             print("Ownership, validation, concurrent edits and archive passed")
             definition = {"system":"Cite evidence","template":"Case {{case}}","output":"json",
                           "parameters":{"case":"text"},"example":{"case":"INC-001"}}

@@ -880,16 +880,25 @@ export interface components {
             /** Citations */
             citations: string[];
             /**
+             * Confidence
+             * @enum {string}
+             */
+            confidence: "supported" | "tentative" | "unknown";
+            /**
              * Finding
              * @enum {string}
              */
             finding: "schema_mismatch" | "insufficient_evidence" | "transient_destination";
+            /** Limitations */
+            limitations: string;
             /**
              * Mode
              * @default simulation
-             * @constant
+             * @enum {string}
              */
-            mode: "simulation";
+            mode: "simulation" | "local";
+            /** Next Action */
+            next_action: string;
         };
         /** Run */
         Run: {
@@ -934,7 +943,7 @@ export interface components {
         Shape: {
             /** Properties */
             properties: {
-                [key: string]: components["schemas"]["Property"];
+                [key: string]: components["schemas"]["Property"] | components["schemas"]["TextList"];
             };
             /** Required */
             required?: string[];
@@ -1013,6 +1022,19 @@ export interface components {
             expected_revision: number;
             /** Name */
             name: string;
+        };
+        /** TextList */
+        TextList: {
+            /**
+             * Items
+             * @constant
+             */
+            items: "string";
+            /**
+             * Type
+             * @constant
+             */
+            type: "array";
         };
         /** UsageReport */
         UsageReport: {

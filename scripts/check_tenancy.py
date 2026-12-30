@@ -61,9 +61,20 @@ def main() -> None:
                     EXCEPTION WHEN foreign_key_violation THEN NULL;
                     END;
                     BEGIN
-                        DELETE FROM memberships WHERE tenant_id=a;
+                        DELETE FROM memberships WHERE tenant_id=b;
                         RAISE EXCEPTION 'last administrator removed';
                     EXCEPTION WHEN check_violation THEN NULL;
+                    END;
+                    BEGIN
+                        UPDATE memberships SET roles=ARRAY['Viewer'] WHERE tenant_id=a;
+                        RAISE EXCEPTION 'last administrator demoted';
+                    EXCEPTION WHEN check_violation THEN NULL;
+                    END;
+                    BEGIN
+                        DELETE FROM memberships WHERE tenant_id=a AND user_id IN
+                            (SELECT owner FROM agents WHERE tenant_id=a);
+                        RAISE EXCEPTION 'referenced agent owner deleted';
+                    EXCEPTION WHEN foreign_key_violation THEN NULL;
                     END;
                     BEGIN
                         UPDATE users SET status='disabled' WHERE id IN

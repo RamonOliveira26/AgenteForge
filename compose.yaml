@@ -9,6 +9,7 @@ x-service: &service
   tmpfs: [/tmp]
   networks: [lab]
   environment:
+    AF_LAB_HEARTBEAT: "1"
     AF_PROFILE: lab
     AF_LOCAL_DEMO: "true"
     AF_DATABASE_URL: postgresql://forge_app:${APP_PASSWORD:?run setup}@db/forge
@@ -67,7 +68,7 @@ services:
     <<: *service
     command: [python, -m, apps.worker.main]
     healthcheck:
-      test: [CMD, python, -m, apps.worker.main, --health]
+      test: [CMD, python, -S, -c, "import os,time,sys; age=time.time()-os.stat('/tmp/agentforge-worker-ready').st_mtime; sys.exit(0 if 0 <= age < 30 else 1)"]
       interval: 5s
       timeout: 6s
       retries: 20

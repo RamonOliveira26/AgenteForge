@@ -20,9 +20,14 @@ class Property(Contract):
     type: Literal["string","integer","number","boolean"]
 
 
+class TextList(Contract):
+    type: Literal["array"]
+    items: Literal["string"]
+
+
 class Shape(Contract):
     type: Literal["object"]
-    properties: dict[Identifier,Property] = Field(min_length=1,max_length=50)
+    properties: dict[Identifier,Property|TextList] = Field(min_length=1,max_length=50)
     required: list[Identifier] = Field(default_factory=list,max_length=50)
 
     @model_validator(mode="after")

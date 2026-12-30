@@ -82,6 +82,14 @@ def lab_routes(config: Settings) -> APIRouter:
             """, (org, body.workflow_version_id, body.incident_id, body.strategy,
                   idempotency_key, digest, actor.user_id)).fetchone()
             if created:
+                pin=conn.execute("""
+                    INSERT INTO run_agents(tenant_id,run_id,version_id)
+                    SELECT b.tenant_id,%s,b.version_id FROM baseline_versions b
+                    WHERE b.tenant_id=%s AND b.workflow_id=%s
+                    AND NOT EXISTS (SELECT 1 FROM disabled_versions d WHERE d.version_id=b.version_id)
+                """,(created["id"],org,body.workflow_version_id))
+                if not pin.rowcount or body.strategy!="single":
+                    raise HTTPException(409)
                 conn.execute("""
                     INSERT INTO events (tenant_id, run_id, sequence, kind) VALUES (%s,%s,1,'queued')
                 """, (org, created["id"]))
@@ -131,6 +139,11 @@ def lab_routes(config: Settings) -> APIRouter:
             """, (run_id,)).fetchone()
             if not row:
                 raise HTTPException(404)
+            if "confidence" not in row["payload"]:
+                row["payload"].update(
+                    confidence="unknown" if row["payload"]["finding"]=="insufficient_evidence" else "tentative",
+                    limitations="Legacy simulation without an uncertainty estimate.",
+                    next_action="Repeat the investigation with the current version.")
             return Report.model_validate(row["payload"])
 
     return router

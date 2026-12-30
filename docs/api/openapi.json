@@ -747,13 +747,24 @@
         "type": "object"
       },
       "Report": {
+        "additionalProperties": false,
         "properties": {
           "citations": {
             "items": {
               "type": "string"
             },
+            "maxItems": 30,
             "title": "Citations",
             "type": "array"
+          },
+          "confidence": {
+            "enum": [
+              "supported",
+              "tentative",
+              "unknown"
+            ],
+            "title": "Confidence",
+            "type": "string"
           },
           "finding": {
             "enum": [
@@ -764,16 +775,34 @@
             "title": "Finding",
             "type": "string"
           },
+          "limitations": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Limitations",
+            "type": "string"
+          },
           "mode": {
-            "const": "simulation",
             "default": "simulation",
+            "enum": [
+              "simulation",
+              "local"
+            ],
             "title": "Mode",
+            "type": "string"
+          },
+          "next_action": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Next Action",
             "type": "string"
           }
         },
         "required": [
           "finding",
-          "citations"
+          "citations",
+          "confidence",
+          "limitations",
+          "next_action"
         ],
         "title": "Report",
         "type": "object"
@@ -873,7 +902,14 @@
             "minProperties": 1,
             "patternProperties": {
               "^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$": {
-                "$ref": "#/components/schemas/Property"
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/Property"
+                  },
+                  {
+                    "$ref": "#/components/schemas/TextList"
+                  }
+                ]
               }
             },
             "title": "Properties",
@@ -1076,6 +1112,27 @@
           "definition"
         ],
         "title": "Template",
+        "type": "object"
+      },
+      "TextList": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "const": "string",
+            "title": "Items",
+            "type": "string"
+          },
+          "type": {
+            "const": "array",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "items"
+        ],
+        "title": "TextList",
         "type": "object"
       },
       "UsageReport": {

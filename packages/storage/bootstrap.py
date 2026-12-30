@@ -10,7 +10,8 @@ from alembic.config import Config
 from psycopg import sql
 
 from packages.core.runtime import Settings
-from packages.storage.lab import seed
+from packages.storage.baseline import seed_baseline
+from packages.storage.lab import connect, seed
 
 
 def migrate() -> None:
@@ -38,6 +39,8 @@ def migrate() -> None:
                     WHERE o.name=%s AND u.issuer=%s AND u.subject=%s ON CONFLICT DO NOTHING
                 """, (role,tenant,issuer,account["id"]))
     org, version = seed(config)
+    with connect(config) as db:
+        seed_baseline(db,org,version)
     print(f"Aurora {org} workflow {version}")
 
 

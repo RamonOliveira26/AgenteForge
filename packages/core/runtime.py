@@ -20,12 +20,20 @@ class Settings(BaseSettings):
     redis_url: SecretStr | None = None
     local_demo: bool = False
     lab_oidc: bool = False
+    inference: Literal["simulation","ollama"] = "simulation"
+    local_model: str = ""
+    local_digest: str = ""
+    ollama_endpoint: str = "http://127.0.0.1:11434"
 
     @model_validator(mode="after")
     def validate_profile(self) -> Self:
         if self.lab_oidc and (self.profile != "lab" or not self.local_demo):
             raise ValueError("Lab identity requires local mode")
+        if self.inference=="ollama" and not (self.local_model and self.local_digest):
+            raise ValueError("Local model and reviewed digest required")
         if self.profile in {"production", "staging"}:
+            if self.inference=="simulation":
+                raise ValueError("Simulation forbidden outside lab")
             if self.local_demo or not self.database_url or not self.redis_url:
                 raise ValueError("External profiles require dedicated services without demo access")
             if not self.database_url.get_secret_value().startswith("postgresql://"):

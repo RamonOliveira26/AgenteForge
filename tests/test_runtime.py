@@ -3,6 +3,8 @@ import logging
 import signal
 import subprocess
 import sys
+from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
@@ -60,3 +62,21 @@ def test_stop(caplog: pytest.LogCaptureFixture) -> None:
         signal.signal(signal.SIGINT, old)
     assert worker.stop.is_set()
     assert json.loads(caplog.records[-1].message)["event"] == "stopped"
+
+
+def test_worker_heartbeat(tmp_path: Path) -> None:
+    worker = create_worker(Settings(profile="test"))
+    marker = tmp_path / "healthy"
+    worker.heartbeat = marker
+    states = [True, False, True]
+
+    def probe(config: Settings) -> bool:
+        current = states.pop(0)
+        assert marker.exists() != current
+        if not states:
+            worker.stop.set()
+        return current
+
+    with patch.object(worker.stop, "wait", return_value=False):
+        worker.run(probe)
+    assert not marker.exists()

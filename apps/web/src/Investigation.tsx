@@ -86,7 +86,7 @@ export function Investigation({locale}:{locale: keyof typeof words}) {
   if (empty) return <p>{locale === 'en' ? 'No cases available.' : 'Nenhum caso disponível.'}</p>
   if (!lab) return error ? <p role="alert">{t.error}</p> : null
   return <article>
-    <p className="env">{t.mode}</p>
+    <p className="env">{report?.mode === 'local' ? (locale === 'en' ? 'Local inference' : 'Inferência local') : t.mode}</p>
     <h2>{t.heading}</h2>
     <div className="controls">
       <select disabled={busy} aria-label={t.case} value={selected} onChange={e => {
@@ -106,6 +106,13 @@ export function Investigation({locale}:{locale: keyof typeof words}) {
       {error && <p className="error">{t.error}</p>}
       {report && <>
         <h3>{t[report.finding]}</h3>
+        <p>{locale === 'pt-BR' ? 'Confiança' : 'Confidence'} · {locale === 'en' ? report.confidence :
+          ({unknown:'indeterminada', supported:'com evidências', tentative:'provisória'})[report.confidence]}</p>
+        {report.mode === 'simulation' && locale === 'pt-BR' ? <p>{({
+          insufficient_evidence:'As fontes disponíveis não sustentam uma causa. Reúna dados de implantação, erros e fila.',
+          schema_mismatch:'A análise se limita aos dados fornecidos. Confira a compatibilidade do consumidor antes de propor o reprocessamento.',
+          transient_destination:'A recuperação é visível apenas nesta amostra. Confira a saúde do destino e as pendências.'
+        })[report.finding]}</p> : <><p>{report.limitations}</p><p>{report.next_action}</p></>}
         {!!report.citations.length && <p>{t.sources} · {report.citations.join(' · ')}</p>}
       </>}
     </div>
