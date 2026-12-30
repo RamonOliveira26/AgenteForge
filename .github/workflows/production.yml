@@ -1,0 +1,35 @@
+name: Deploy production
+"on":
+  workflow_dispatch:
+    inputs:
+      manifest:
+        description: Approved manifest SHA-256
+        type: string
+        required: true
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: agentforge-production
+  cancel-in-progress: false
+jobs:
+  promote:
+    if: github.ref == 'refs/heads/main' && github.ref_protected
+    environment: production
+    runs-on: [self-hosted, agentforge-ephemeral, production]
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: uv sync --locked --no-install-workspace
+      - name: Deploy approved revision
+        env:
+          REQUESTED_MANIFEST: ${{ inputs.manifest }}
+          AF_TRUSTED_REVISION: ${{ github.sha }}
+          AF_ENVIRONMENT: production
+        run: |
+          set -eu
+          test "$REQUESTED_MANIFEST" = "$AF_APPROVED_MANIFEST"
+          python3 scripts/af deploy production --manifest "$AF_RELEASE_DIR/release-manifest.json"

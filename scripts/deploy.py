@@ -31,7 +31,11 @@ def authorized(target: Target, path: Path) -> tuple[Destination, dict[str, Any],
     ):
         raise PermissionError("Unexpected scope")
     expiry = datetime.fromisoformat(os.environ["AF_KUBE_CREDENTIAL_VALID_UNTIL"])
-    if not timedelta(minutes=12) < expiry - datetime.now(UTC) <= timedelta(hours=1):
+    if (
+        not timedelta(minutes=42 if target == "production" else 12)
+        < expiry - datetime.now(UTC)
+        <= timedelta(hours=1)
+    ):
         raise PermissionError("Short-lived deployment identity required")
     sha = git("rev-parse", "HEAD")
     if git("status", "--porcelain") or sha != os.environ["AF_TRUSTED_REVISION"]:
@@ -171,9 +175,12 @@ def job(d: Destination, template: str, prefix: str, manifest: dict[str, Any]) ->
     previous = query(*k, "get", "job", name, "--ignore-not-found", "-o", "name")
     if not previous:
         query(*k, "create", "job", name, "--from=cronjob/" + template, "-o", "name")
+    wait_seconds = (
+        1500 if prefix == "af-accept-" and os.getenv("AF_ENVIRONMENT") == "production" else 300
+    )
     subprocess.run(
-        [*k, "wait", "--for=condition=Complete", "job/" + name, "--timeout=300s"],
-        timeout=320,
+        [*k, "wait", "--for=condition=Complete", "job/" + name, f"--timeout={wait_seconds}s"],
+        timeout=wait_seconds + 20,
         check=True,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
@@ -203,12 +210,14 @@ def job(d: Destination, template: str, prefix: str, manifest: dict[str, Any]) ->
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("target", choices=["staging"])
+    parser.add_argument("target", choices=["staging", "production"])
     parser.add_argument("--manifest", type=Path, required=True)
     a = parser.parse_args()
     try:
         with lock():
-            stage(a.manifest)
+            from promotion import promote
+
+            promote(a.manifest, a.target)
     except (
         KeyError,
         ValueError,

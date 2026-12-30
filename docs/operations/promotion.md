@@ -1,0 +1,14 @@
+# Blue-green promotion / Promoção blue-green
+
+A promoção usa `python scripts/af deploy production --manifest "$AF_RELEASE_DIR/release-manifest.json"` em runner efêmero protegido. Confira os requisitos de [homologação](staging.md). Para o mesmo digest, forneça o aceite da homologação, a aprovação de produção e a confirmação do monitor por `AF_VERIFIED_STAGING_MANIFEST`, `AF_PRODUCTION_APPROVAL` e `AF_MONITOR_ARMED` no ambiente protegido. Restringir quem pode fornecer esses vínculos é responsabilidade da plataforma. Nunca derive a aprovação da entrada do despacho.
+
+For staging and production, use separate namespaces and the shared traffic controller. In each namespace provision one stable Ingress `forge-live` for the verified host. Preserve the two ordered routes `/api` and `/` pointing to the API and web services of the same side. Start on maintenance for a first install. The candidate receives no public route or live worker until isolated acceptance. The acceptance job uses dedicated synthetic credentials and a separate work queue. Preserve the old deployments. Drain their workers before starting the next pool. Compare the Ingress resource version and both original service names in one JSON Patch. Confirm the observed route and record the result before external verification.
+
+O lock `forge-deployment-lock` pertence ao namespace. Se o runner cair, compare o titular com a execução, a rota, os pods e o recibo privado antes de liberar um lock órfão. Não remova o lock para superar concorrência. O ensaio `uv run --no-sync python scripts/check_promotion.py` mede exclusão mútua, identidade de imagens e troca de workers em laboratório. A janela real de observação e a confirmação externa continuam obrigatórias para lançamento.
+
+
+## Candidate evidence / Evidências da candidata
+
+Set the production credential lifetime to more than 42 minutes and at most one hour on entry. The controller allows the protected acceptance job up to 25 minutes. The operator must provision the matching job template and an isolated probe route before deployment. No automatic approval or fallback to a smaller observation sample is allowed.
+
+O ConfigMap de aceite vincula `side` ao nome da candidata e registra `traffic=synthetic-only`. Exija PASS em TLS, identidade, persistência, fila, versão, saúde, custo e métricas, além das condições da homologação. Os campos `probes` e `journeys` são listas JSON com horários UTC `at` em ordem estrita e `status` por amostra. Colete pelo menos 30 sondas durante 15 minutos ou mais, com intervalo máximo de 60 segundos. Conclua ao menos três jornadas dentro desse período. A última sonda deve anteceder o fechamento em até um minuto e o relatório vence dois minutos depois. O controlador confere novamente o hash do relatório e a autorização antes da troca. A estabilização após a troca de tráfego é uma obrigação adicional do lançamento.

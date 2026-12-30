@@ -16,6 +16,7 @@ installMigration: true
 labAuth: false
 edge:
   enabled: false
+  publish: true
   host: forge.invalid
   tlsSecret: af-ingress
   controller: traefik
