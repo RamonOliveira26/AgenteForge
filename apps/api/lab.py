@@ -6,7 +6,8 @@ from fastapi import APIRouter, Header, HTTPException, Query, Request, Response
 from apps.api.contracts import CaseID, Contract, Event, Events, Incident, Page, Run
 from apps.api.mutations import claim
 from apps.api.permissions import authorize
-from packages.core.investigation import Report
+from packages.core.investigation import Report, Source
+from packages.core.reports import Grounded, ground, markdown
 from packages.core.runtime import Settings
 from packages.storage.capacity import Capacity, admit, measure
 from packages.storage.scope import local_scope
@@ -230,7 +231,7 @@ def lab_routes(config: Settings) -> APIRouter:
             return Events.window([Event(**row) for row in rows], page)
 
     @router.get("/runs/{run_id}/report")
-    def report(request: Request, run_id: UUID) -> Report:
+    def report(request: Request, run_id: UUID) -> Grounded:
         with local_scope(config) as conn:
             authorize(conn, config, request, "read")
             row = conn.execute("""
@@ -244,6 +245,28 @@ def lab_routes(config: Settings) -> APIRouter:
                     confidence="unknown" if row["payload"]["finding"]=="insufficient_evidence" else "tentative",
                     limitations="Legacy simulation without an uncertainty estimate.",
                     next_action="Repeat the investigation with the current version.")
-            return Report.model_validate(row["payload"])
+            incident=conn.execute("""
+                SELECT i.sources,t.status AS action,
+                    ARRAY(SELECT source_id FROM revoked_sources x
+                        WHERE x.tenant_id=r.tenant_id AND x.incident_id=r.incident_id) AS revoked
+                FROM runs r JOIN incidents i ON r.tenant_id=i.tenant_id AND r.incident_id=i.incident_id
+                LEFT JOIN approvals a ON r.tenant_id=a.tenant_id AND a.run_id=r.id
+                LEFT JOIN ticket_receipts t ON a.tenant_id=t.tenant_id AND t.approval_id=a.id
+                WHERE r.id=%s
+            """,(run_id,)).fetchone()
+            if not incident:
+                raise HTTPException(404)
+            sources=[Source.model_validate(s) for s in incident["sources"] if s["id"] not in incident["revoked"]]
+            try:
+                return ground(Report.model_validate(row["payload"]),sources,incident["action"] or "none")
+            except ValueError as exc:
+                raise HTTPException(409) from exc
+
+    @router.get("/runs/{run_id}/report/export")
+    def download(request: Request,run_id: UUID,format: Literal["json","md"]="json") -> Response:
+        result=report(request,run_id)
+        content=markdown(result) if format=="md" else result.model_dump_json()
+        return Response(content,media_type="text/markdown" if format=="md" else "application/json",
+            headers={"Content-Disposition":f'attachment; filename="report-{run_id}.{format}"'})
 
     return router

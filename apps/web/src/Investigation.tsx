@@ -3,7 +3,7 @@ import { client } from './client'
 import type { components } from './schema'
 
 type Lab = components['schemas']['Lab']
-type Report = components['schemas']['Report']
+type Report = components['schemas']['Grounded']
 
 const words = {
   'pt-BR': {

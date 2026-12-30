@@ -611,6 +611,123 @@
         "title": "Graph",
         "type": "object"
       },
+      "Grounded": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "none",
+              "created",
+              "compensated"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "citations": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 30,
+            "title": "Citations",
+            "type": "array"
+          },
+          "confidence": {
+            "enum": [
+              "supported",
+              "tentative",
+              "unknown"
+            ],
+            "title": "Confidence",
+            "type": "string"
+          },
+          "contrary": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Contrary",
+            "type": "array"
+          },
+          "finding": {
+            "enum": [
+              "schema_mismatch",
+              "insufficient_evidence",
+              "transient_destination"
+            ],
+            "title": "Finding",
+            "type": "string"
+          },
+          "gaps": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "hypothesis": {
+            "title": "Hypothesis",
+            "type": "string"
+          },
+          "limitations": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Limitations",
+            "type": "string"
+          },
+          "mode": {
+            "default": "simulation",
+            "enum": [
+              "simulation",
+              "local"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "next_action": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Next Action",
+            "type": "string"
+          },
+          "probable_cause": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Probable Cause"
+          },
+          "recommendation": {
+            "title": "Recommendation",
+            "type": "string"
+          },
+          "supporting": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Supporting",
+            "type": "array"
+          }
+        },
+        "required": [
+          "finding",
+          "citations",
+          "confidence",
+          "limitations",
+          "next_action",
+          "hypothesis",
+          "probable_cause",
+          "supporting",
+          "contrary",
+          "gaps",
+          "recommendation",
+          "action"
+        ],
+        "title": "Grounded",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1191,67 +1308,6 @@
           "purpose"
         ],
         "title": "Registration",
-        "type": "object"
-      },
-      "Report": {
-        "additionalProperties": false,
-        "properties": {
-          "citations": {
-            "items": {
-              "type": "string"
-            },
-            "maxItems": 30,
-            "title": "Citations",
-            "type": "array"
-          },
-          "confidence": {
-            "enum": [
-              "supported",
-              "tentative",
-              "unknown"
-            ],
-            "title": "Confidence",
-            "type": "string"
-          },
-          "finding": {
-            "enum": [
-              "schema_mismatch",
-              "insufficient_evidence",
-              "transient_destination"
-            ],
-            "title": "Finding",
-            "type": "string"
-          },
-          "limitations": {
-            "maxLength": 500,
-            "minLength": 1,
-            "title": "Limitations",
-            "type": "string"
-          },
-          "mode": {
-            "default": "simulation",
-            "enum": [
-              "simulation",
-              "local"
-            ],
-            "title": "Mode",
-            "type": "string"
-          },
-          "next_action": {
-            "maxLength": 500,
-            "minLength": 1,
-            "title": "Next Action",
-            "type": "string"
-          }
-        },
-        "required": [
-          "finding",
-          "citations",
-          "confidence",
-          "limitations",
-          "next_action"
-        ],
-        "title": "Report",
         "type": "object"
       },
       "Review": {
@@ -3579,7 +3635,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Report"
+                  "$ref": "#/components/schemas/Grounded"
                 }
               }
             },
@@ -3597,6 +3653,58 @@
           }
         },
         "summary": "Report"
+      }
+    },
+    "/api/v1/runs/{run_id}/report/export": {
+      "get": {
+        "operationId": "download_api_v1_runs__run_id__report_export_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "json",
+              "enum": [
+                "json",
+                "md"
+              ],
+              "title": "Format",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download"
       }
     },
     "/api/v1/runs/{run_id}/stream": {

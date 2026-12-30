@@ -604,6 +604,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runs/{run_id}/report/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download */
+        get: operations["download_api_v1_runs__run_id__report_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs/{run_id}/stream": {
         parameters: {
             query?: never;
@@ -1020,6 +1037,48 @@ export interface components {
              */
             step_limit: number;
         };
+        /** Grounded */
+        Grounded: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "none" | "created" | "compensated";
+            /** Citations */
+            citations: string[];
+            /**
+             * Confidence
+             * @enum {string}
+             */
+            confidence: "supported" | "tentative" | "unknown";
+            /** Contrary */
+            contrary: string[];
+            /**
+             * Finding
+             * @enum {string}
+             */
+            finding: "schema_mismatch" | "insufficient_evidence" | "transient_destination";
+            /** Gaps */
+            gaps: string[];
+            /** Hypothesis */
+            hypothesis: string;
+            /** Limitations */
+            limitations: string;
+            /**
+             * Mode
+             * @default simulation
+             * @enum {string}
+             */
+            mode: "simulation" | "local";
+            /** Next Action */
+            next_action: string;
+            /** Probable Cause */
+            probable_cause: string | null;
+            /** Recommendation */
+            recommendation: string;
+            /** Supporting */
+            supporting: string[];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1258,31 +1317,6 @@ export interface components {
              * @default 1500
              */
             timeout_ms: number;
-        };
-        /** Report */
-        Report: {
-            /** Citations */
-            citations: string[];
-            /**
-             * Confidence
-             * @enum {string}
-             */
-            confidence: "supported" | "tentative" | "unknown";
-            /**
-             * Finding
-             * @enum {string}
-             */
-            finding: "schema_mismatch" | "insufficient_evidence" | "transient_destination";
-            /** Limitations */
-            limitations: string;
-            /**
-             * Mode
-             * @default simulation
-             * @enum {string}
-             */
-            mode: "simulation" | "local";
-            /** Next Action */
-            next_action: string;
         };
         /** Review */
         Review: {
@@ -2758,7 +2792,40 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Report"];
+                    "application/json": components["schemas"]["Grounded"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_api_v1_runs__run_id__report_export_get: {
+        parameters: {
+            query?: {
+                format?: "json" | "md";
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

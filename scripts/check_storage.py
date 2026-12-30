@@ -221,12 +221,31 @@ for _ in range(2):
         assert err.code==410
     else:
         raise AssertionError("Cursor outside retention")
+    assert get(team+"/report/export?format=json")==get(team+"/report")
+    with urlopen(Request(base+team+"/report/export?format=md",headers={"Cookie":cookie}),timeout=10) as result:
+        assert b"deploy-17" in result.read()
+    sql("INSERT INTO revoked_sources VALUES(lab_tenant(),'INC-001','deploy-17',now())")
+    for suffix in ("/report","/report/export?format=md"):
+        try:
+            get(team+suffix)
+        except HTTPError as err:
+            assert err.code==409
+        else:
+            raise AssertionError("A revoked citation escaped into the report")
+    print("JSON, Markdown and withdrawal of a required source passed")
     live=admit_control(9)
     with subscribe(replica,f"/api/v1/runs/{live}") as stream:
         assert stream.readline().startswith(b"id: 1")
         sql(f"""UPDATE memberships SET status='disabled' WHERE user_id=(
             SELECT requested_by FROM runs WHERE id='{live}')""")
         assert b"event: closed" in stream.read()
+    for suffix in ("/report","/report/export?format=md","/report/export?format=json"):
+        try:
+            get(team+suffix)
+        except HTTPError as error:
+            assert error.code==403
+        else:
+            raise AssertionError("Revoked access to incident exports")
     print("Two API replicas, reconnection, expired cursor and revocation on an open stream passed")
 
 
