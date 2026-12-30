@@ -54,9 +54,24 @@ services:
       AF_DATABASE_URL: postgresql://forge:${DB_PASSWORD:?run setup}@db/forge
       AF_RUNTIME_PASSWORD: ${APP_PASSWORD:?run setup}
     command: [python, -m, packages.storage.bootstrap]
+  readers:
+    image: agentforge-lab:dev
+    command: [uvicorn, apps.readers.main:app, --host, 0.0.0.0, --port, "8120", --no-access-log]
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [evidence]
+    tmpfs: [/tmp]
+    pids_limit: 64
+    healthcheck:
+      test: [CMD, python, -S, -c, "import socket; socket.create_connection(('127.0.0.1',8120), timeout=2).close()"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
   api:
     <<: *service
-    networks: [lab, edge]
+    networks: [lab, edge, evidence]
     ports: ["127.0.0.1:${LAB_API_PORT:-8100}:8100"]
     command: [uvicorn, apps.api.main:create_app, --factory, --host, 0.0.0.0, --port, "8100", --no-access-log]
     healthcheck:
@@ -66,6 +81,7 @@ services:
       retries: 20
   worker:
     <<: *service
+    networks: [lab, evidence]
     command: [python, -m, apps.worker.main]
     healthcheck:
       test: [CMD, python, -S, -c, "import os,time,sys; age=time.time()-os.stat('/tmp/agentforge-worker-ready').st_mtime; sys.exit(0 if 0 <= age < 30 else 1)"]
@@ -77,5 +93,7 @@ volumes:
   streams:
 networks:
   lab:
+    internal: true
+  evidence:
     internal: true
   edge: {}

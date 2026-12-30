@@ -9,6 +9,7 @@ COPY packages/core/pyproject.toml packages/core/
 RUN uv sync --frozen --no-dev --no-install-workspace --no-cache
 ENV PATH="/srv/.venv/bin:$PATH" PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 COPY apps/api apps/api
+COPY apps/readers apps/readers
 COPY apps/worker apps/worker
 COPY packages packages
 COPY alembic.ini ./

@@ -237,6 +237,7 @@ with local_scope(Settings()) as conn:
         assert sys.argv[2]=="allowed" and tool.version==1
 """
             run("exec","-T","api","python","-c",probe,tool_workflow,"allowed")
+            run("up","-d","--wait","readers")
             other_tool_org=sql("SELECT id FROM organizations WHERE name='Boreal'")
             run("exec","-T","api","python","-c",Path("scripts/check_readers.py").read_text(),tool_workflow,other_tool_org)
             print("Scoped reader, revocation and cross-organization denial passed")

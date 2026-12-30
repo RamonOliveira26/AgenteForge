@@ -81,12 +81,11 @@ def read(
     """,
         (tenant, query.incident_id),
     ).fetchall()
-    page = select(
-        name,
-        query,
-        cap.version,
-        [Source.model_validate(s) for s in row["sources"]],
-        {r["source_id"] for r in revoked},
-    )
-    cap.validate_output(page.model_dump_json().encode())
-    return page
+    from packages.tools.executor import Envelope, invoke
+    result=invoke(Envelope(capability=cap,arguments=query.model_dump(mode="json"),
+        sources=[Source.model_validate(s) for s in row["sources"]],
+        revoked=[r["source_id"] for r in revoked]))
+    if not isinstance(result,Page):
+        raise PermissionError("Invalid reader")
+    resolve(conn,tenant,workflow,name)
+    return result
