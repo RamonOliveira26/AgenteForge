@@ -1,12 +1,12 @@
 """Run the published reference investigator in an explicitly local profile."""
 
-import json
 from datetime import UTC, datetime
 from decimal import Decimal
 from time import monotonic
 from uuid import UUID
 
 from apps.api.versions import Content
+from packages.core.content import serialize, verify
 from packages.core.investigation import Diagnosis, Report, Source
 from packages.core.runtime import Settings
 from packages.models.base import GenerationError, Provider, Request, Result
@@ -38,7 +38,7 @@ def investigate(
     if content.digest() != row["digest"] or content.settings.model != "investigator":
         raise GenerationError("policy")
     agent_id = row["agent_id"]
-    data = json.dumps([s.model_dump(mode="json") for s in sources], separators=(",", ":"))
+    data=serialize(sources)
     preview = content.prompt.render({"sources": data})
     provider: Provider
     if config.inference == "ollama":
@@ -110,7 +110,7 @@ def investigate(
     decision = Router([option]).generate(policy, req, reserve=hold, settle=complete)
     if decision.result.done.finish != "stop":
         raise GenerationError("truncated")
-    answer = Diagnosis.model_validate(decision.result.parsed)
+    answer=verify(Diagnosis.model_validate(decision.result.parsed),sources)
     if not set(answer.citations).issubset({s.id for s in sources}):
         raise GenerationError("invalid_json")
     return Report(**answer.model_dump(), mode="simulation" if provider.simulated else "local")

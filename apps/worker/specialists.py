@@ -4,6 +4,7 @@ import json
 from typing import Any
 from uuid import UUID, uuid5
 
+from packages.core.content import minimal
 from packages.core.coordinator import Branch, normalize, review, run_branch
 from packages.core.execution import Payload, compile_plan
 from packages.core.graph import Edge, Graph, Node
@@ -68,7 +69,7 @@ def collaborate(conn: Connection, config: Settings, run: dict[str, Any], version
     graph = team(version)
     with local_scope(config) as ledger:
         charge(ledger,key,len(json.dumps(run['sources']).encode())+512,5,limits_for(ledger,key))
-    evidence, conflicts = normalize([Source.model_validate(item) for item in run["sources"]])
+    evidence, conflicts = normalize(minimal([Source.model_validate(item) for item in run["sources"]]))
 
     def execute(task: Node, values: list[Payload], iteration: int) -> Payload:
         if task.name in ("logs", "metrics"):
