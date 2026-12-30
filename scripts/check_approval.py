@@ -8,7 +8,7 @@ from urllib.request import Request, urlopen
 from uuid import UUID
 
 
-def verify_approvals(base: str, cookie: str, run: Callable[..., str]) -> None:
+def verify_approvals(base: str, cookie: str, run: Callable[..., str], *, recovery: bool=False) -> None:
     def get(route: str) -> Any:
         with urlopen(Request(base + route, headers={"Cookie": cookie}), timeout=15) as response:
             return json.load(response)
@@ -112,6 +112,18 @@ def verify_approvals(base: str, cookie: str, run: Callable[..., str]) -> None:
         except HTTPError as error:
             return error.code
 
+    if recovery:
+        from check_recovery import recover
+        assert choose(saved,"approved")==200
+        until(paused,"succeeded")
+        removed=ask("tombstone",strategy="single",request_ticket=False)
+        until(removed,"succeeded")
+        waiting=ask("pending")
+        until(waiting,"waiting_approval")
+        run("stop","worker")
+        queued=ask("delivery",strategy="single",request_ticket=False)
+        recover(run,sql,waiting,paused,removed,queued)
+        return
     assert choose(saved, "approved", cookie) == 403
     with ThreadPoolExecutor(max_workers=2) as pool:
         responses = list(pool.map(lambda verdict: choose(saved, verdict), ["approved", "denied"]))
