@@ -3,6 +3,7 @@
 from uuid import UUID
 
 from packages.core.investigation import Source
+from packages.core.tracing import span
 from packages.storage.catalog import resolve
 from packages.storage.usage import Connection
 from packages.tools.catalog import Evidence, Name, Page, Query, check
@@ -42,6 +43,7 @@ def select(
     return Page(items=items, cursor=following if following < len(matches) else None)
 
 
+@span("tool.read")
 def read(
     conn: Connection,
     tenant: UUID,

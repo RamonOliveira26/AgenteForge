@@ -6,8 +6,10 @@ from uuid import UUID
 
 from redis import Redis
 from redis.exceptions import ResponseError
+from redis.typing import EncodableT, FieldT
 
 from packages.core.runtime import Settings
+from packages.core.tracing import parent, span
 from packages.storage.scope import local_scope
 
 GROUP = "workers"
@@ -16,13 +18,19 @@ GROUP = "workers"
 def publish(config: Settings, queue: Redis, after_send: Callable[[], None] | None = None) -> int:
     with local_scope(config) as conn:
         jobs = conn.execute("""
-            SELECT tenant_id,run_id,generation FROM outbox
+            SELECT tenant_id,run_id,generation,t.traceparent,
+              extract(epoch FROM (clock_timestamp()-b.created_at))*1000 AS age
+            FROM outbox b LEFT JOIN run_traces t USING(tenant_id,run_id)
             WHERE complete_at IS NULL AND (sent_at IS NULL OR sent_at<now()-interval '60 seconds')
-            ORDER BY created_at,run_id LIMIT 16 FOR UPDATE SKIP LOCKED
+            ORDER BY created_at,run_id LIMIT 16 FOR UPDATE OF b SKIP LOCKED
         """).fetchall()
         for job in jobs:
             channel = f"af:{job['tenant_id']}:runs"
-            queue.xadd(channel, {"run": str(job["run_id"]), "generation": str(job["generation"])})
+            envelope:dict[FieldT,EncodableT]={"run":str(job["run_id"]),"generation":str(job["generation"])}
+            with span("outbox.publish",job["traceparent"],age=float(job["age"]),attempt=job["generation"]),span("queue.send"):
+                if context:=parent():
+                    envelope["traceparent"]=context
+                queue.xadd(channel,envelope)
             if after_send:
                 after_send()
             conn.execute(
@@ -57,8 +65,9 @@ def deliver(
     except (ValueError, KeyError, TypeError):
         queue.xadd(stream + ":dead", {"message": entry, "reason": "invalid_envelope"})
     else:
-        if not consume(run, generation):
-            return
+        with span("queue.receive",fields.get("traceparent"),attempt=generation):
+            if not consume(run, generation):
+                return
     queue.xack(stream, GROUP, entry)
 
 

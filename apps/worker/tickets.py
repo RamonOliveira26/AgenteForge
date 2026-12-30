@@ -4,6 +4,7 @@ from uuid import UUID
 import httpx
 from pydantic import BaseModel, ConfigDict
 
+from packages.core.tracing import span
 from packages.models.base import GenerationError
 from packages.storage.catalog import resolve
 from packages.storage.usage import Connection
@@ -16,6 +17,7 @@ class Confirmation(BaseModel):
     state: Literal["created", "compensated"]
 
 
+@span("tool.ticket")
 def request_ticket(
     row: dict[str, Any], operation: Literal["create", "lookup", "compensate"] = "create"
 ) -> Confirmation:

@@ -10,6 +10,8 @@ from apps.api.permissions import authorize
 from packages.core.investigation import Report, Source
 from packages.core.reports import Grounded, ground, markdown
 from packages.core.runtime import Settings
+from packages.core.tracing import parent as trace_parent
+from packages.core.tracing import span
 from packages.storage.capacity import Capacity, admit, measure
 from packages.storage.scope import local_scope
 
@@ -73,6 +75,7 @@ def lab_routes(config: Settings) -> APIRouter:
             return Incident(**row)
 
     @router.post("/runs", status_code=202)
+    @span("api.admit")
     def start(request: Request, body: Start, response: Response,
               idempotency_key: Annotated[str, Header(min_length=1, max_length=128)]) -> Run:
         with local_scope(config) as conn:
@@ -107,6 +110,8 @@ def lab_routes(config: Settings) -> APIRouter:
             """, (org, body.workflow_version_id, body.incident_id, body.strategy,
                   idempotency_key, digest, actor.user_id,body.request_ticket)).fetchone()
             if created:
+                if context:=trace_parent():
+                    conn.execute("INSERT INTO run_traces VALUES(%s,%s,%s)",(org,created["id"],context))
                 pin=conn.execute("""
                     INSERT INTO run_agents(tenant_id,run_id,version_id)
                     SELECT b.tenant_id,%s,b.version_id FROM baseline_versions b
@@ -168,6 +173,7 @@ def lab_routes(config: Settings) -> APIRouter:
             return result
 
     @router.post("/runs/{run_id}/replay", status_code=202)
+    @span("api.replay")
     def replay(request: Request, run_id: UUID, response: Response,
                idempotency_key: Annotated[str, Header(min_length=1, max_length=128)]) -> Run:
         with local_scope(config) as conn:
@@ -196,6 +202,8 @@ def lab_routes(config: Settings) -> APIRouter:
                 if not row:
                     raise HTTPException(409)
                 result = Run(**row)
+                if context:=trace_parent():
+                    conn.execute("INSERT INTO run_traces VALUES(%s,%s,%s)",(actor.tenant_id,result.id,context))
                 pins = conn.execute("""
                     INSERT INTO run_agents (tenant_id,run_id,version_id)
                     SELECT tenant_id,%s,version_id FROM run_agents

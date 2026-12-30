@@ -18,6 +18,7 @@ from packages.core.investigation import Report, Source
 from packages.core.limits import Limits, decide
 from packages.core.policy import allowed
 from packages.core.runtime import Settings, ready
+from packages.core.tracing import span
 from packages.models.base import GenerationError
 from packages.storage.capacity import turn
 from packages.storage.checkpoints import checkpoint_scope
@@ -52,6 +53,7 @@ def permitted(conn: Connection,run: dict[str,Any]) -> bool:
     return bool(membership and allowed(membership["roles"], "execute", active=True))
 
 
+@span("graph.execute")
 def execute_plan(conn: Connection,config: Settings,run: dict[str,Any]) -> Report:
     key=(run["tenant_id"],run["id"])
     pinned=conn.execute("""
@@ -76,6 +78,7 @@ def execute_plan(conn: Connection,config: Settings,run: dict[str,Any]) -> Report
     return Report.model_validate(state["steps"][node.name]["output"])
 
 
+@span("worker.attempt")
 def consume(config: Settings,run_id: UUID,generation: int) -> bool:
     with local_scope(config) as conn:
         run=conn.execute("""

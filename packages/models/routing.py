@@ -7,6 +7,7 @@ from threading import Lock
 from time import monotonic
 from uuid import UUID, uuid4
 
+from packages.core.tracing import span
 from packages.models.base import GenerationError, Provider, Request, Result, validate_profile
 
 TRANSIENT = frozenset({"unavailable", "timeout", "capacity"})
@@ -120,7 +121,8 @@ class Router:
             try:
                 req = replace(request, model=option.model)
                 req.remaining(self.clock())
-                result = option.provider.generate(req)
+                with span("model.generate"):
+                    result = option.provider.generate(req)
                 req.remaining(self.clock())
                 attempt.reason = "selected"
                 return Decision(result, tuple(attempts))

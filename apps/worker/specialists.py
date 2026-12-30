@@ -10,6 +10,7 @@ from packages.core.execution import Payload, compile_plan
 from packages.core.graph import Edge, Graph, Node
 from packages.core.investigation import Report, Source
 from packages.core.runtime import Settings
+from packages.core.tracing import span
 from packages.models.base import GenerationError, Usage
 from packages.storage.checkpoints import checkpoint_scope
 from packages.storage.controls import charge, limits_for
@@ -71,9 +72,11 @@ def collaborate(conn: Connection, config: Settings, run: dict[str, Any], version
         charge(ledger,key,len(json.dumps(run['sources']).encode())+512,5,limits_for(ledger,key))
     evidence, conflicts = normalize(minimal([Source.model_validate(item) for item in run["sources"]]))
 
+    @span("graph.branch")
     def execute(task: Node, values: list[Payload], iteration: int) -> Payload:
         if task.name in ("logs", "metrics"):
-            branch = run_branch("logs" if task.name == "logs" else "metrics", evidence)
+            with span("model.generate"):
+                branch = run_branch("logs" if task.name == "logs" else "metrics", evidence)
             return {
                 "name": branch.name,
                 "citations": list(branch.citations),
