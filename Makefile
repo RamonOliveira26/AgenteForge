@@ -36,6 +36,10 @@ demo: up
 smoke:
 	$(PYTHON) scripts/quality.py smoke
 
+.PHONY: supply-chain
+supply-chain:
+	$(PYTHON) scripts/supply.py $(SUPPLY_ARGS)
+
 .PHONY: verify-agentops
 verify-agentops:
 	$(PYTHON) scripts/check_agentops.py
