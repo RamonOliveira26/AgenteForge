@@ -91,6 +91,32 @@ def main() -> None:
             assert call("admin","PUT","/members/"+viewer,{**update,"active":False})[0] == 204
             assert sql("SELECT count(*) FROM member_changes") == "5"
             print("Expiry, subject binding, one-time redemption, switch and revocation passed")
+            assert call("operator","GET","/audit")[0] == 403
+            sql("""
+                BEGIN;
+                INSERT INTO member_changes(tenant_id,actor,target,action)
+                    SELECT tenant_id,actor,target,'sensitive-prompt-marker' FROM member_changes LIMIT 1;
+                DO $$ BEGIN
+                    IF (SELECT count(*) FROM audit_log)<>6 THEN RAISE EXCEPTION 'missing audit'; END IF;
+                END $$;
+                ROLLBACK;
+            """)
+            assert sql("SELECT count(*) FROM member_changes") == "5"
+            assert sql("SELECT count(*) FROM audit_log") == "5"
+            assert sql("SELECT has_table_privilege('forge_app','audit_log','UPDATE') OR "
+                       "has_table_privilege('forge_app','audit_log','DELETE') OR "
+                       "has_table_privilege('forge_app','audit_log','INSERT')") == "f"
+            sql("""INSERT INTO member_changes(tenant_id,actor,target,action)
+                    SELECT tenant_id,actor,target,'sensitive-prompt-marker' FROM member_changes LIMIT 1""")
+            code,history = call("admin","GET","/audit")
+            assert code == 200 and len(json.loads(history)["items"]) == 6
+            code,export = call("admin","GET","/audit/export")
+            assert code == 200 and len(json.loads(export)["items"]) == 6
+            for marker in [token, *handles.values(),"sensitive-prompt-marker"]:
+                assert marker not in history + export
+            for key in ("target","correlation_id","actor","tenant_id"):
+                assert key not in export
+            print("Atomic audit, protected ledger and redaction passed")
         finally:
             run("down","--volumes")
 

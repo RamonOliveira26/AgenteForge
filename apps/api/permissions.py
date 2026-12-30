@@ -11,6 +11,7 @@ from packages.storage.scope import bind
 
 def authorize(conn: psycopg.Connection[dict[str, Any]], config: Settings, request: Request,
               action: str) -> Actor:
+    conn.execute("SELECT set_config('agentforge.correlation_id',%s,true)", (request.state.correlation,))
     issuer = ISSUER if config.lab_oidc else "urn:agentforge:lab"
     if config.lab_oidc:
         row = conn.execute("""

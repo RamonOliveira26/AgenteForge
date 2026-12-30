@@ -99,6 +99,8 @@ def members(config: Settings, delivery: Delivery) -> APIRouter:
     def redeem(request: Request, body: Redemption) -> dict[str, UUID]:
         try:
             with connect(config) as conn:
+                conn.execute("SELECT set_config('agentforge.correlation_id',%s,true)",
+                             (request.state.correlation,))
                 row = conn.execute("SELECT redeem_invitation(%s,%s) AS tenant",
                                    (handle(request), digest(body.token))).fetchone()
                 if not row or not row["tenant"]:
