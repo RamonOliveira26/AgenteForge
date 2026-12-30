@@ -32,7 +32,8 @@ def test_pair() -> None:
         compare(a, a)
 
 
-def test_revocation_while_assembling_export(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("cutoff", [1, 3])
+def test_revocation_while_assembling_export(monkeypatch: pytest.MonkeyPatch, cutoff: int) -> None:
     """Inject the policy change between the route's two checks."""
     from contextlib import nullcontext
 
@@ -43,14 +44,16 @@ def test_revocation_while_assembling_export(monkeypatch: pytest.MonkeyPatch) -> 
     from packages.core.runtime import Settings
 
     revoked = False
+    calls = 0
 
     def policy(*args: object) -> None:
         if revoked:
             raise HTTPException(403)
 
     def run(_conn: object, identifier: UUID) -> Side:
-        nonlocal revoked
-        revoked = True
+        nonlocal revoked, calls
+        calls += 1
+        revoked = calls >= cutoff
         return Side(
             id=identifier,
             incident_id="INC-001",

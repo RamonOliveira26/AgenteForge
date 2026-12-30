@@ -155,6 +155,9 @@ def comparisons(config: Settings) -> APIRouter:
                 else "—"
             )
         )
+        # Re-read access and grounding after formatting, before disclosing bytes.
+        if results(request, left, right) != data:
+            raise HTTPException(409)
         return Response(
             "\n\n".join(lines),
             media_type="text/markdown",
