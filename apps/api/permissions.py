@@ -4,6 +4,7 @@ import psycopg
 from fastapi import HTTPException, Request
 
 from apps.api.auth import ISSUER, digest
+from apps.api.guard import limit
 from packages.core.policy import Actor, allowed
 from packages.core.runtime import Settings
 from packages.storage.scope import bind
@@ -35,4 +36,8 @@ def authorize(conn: psycopg.Connection[dict[str, Any]], config: Settings, reques
     """, (issuer, subject)).fetchone()
     if not membership or not allowed(membership["roles"], action, active=True):
         raise HTTPException(403)
-    return Actor(membership["tenant_id"],membership["user_id"],tuple(membership["roles"]))
+    actor = Actor(membership["tenant_id"],membership["user_id"],tuple(membership["roles"]))
+    if not getattr(request.state,"quota_checked",False):
+        limit(config,actor,request.method not in ("GET","HEAD"))
+        request.state.quota_checked=True
+    return actor

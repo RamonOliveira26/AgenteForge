@@ -116,6 +116,26 @@ assert tick(Settings())
             assert len(ids) == 2
             test = Path("tests/integration/row_security.py").read_text(encoding="utf8")
             print(run("exec", "-T", "api", "python", "-c", test, *ids))
+            local = run("exec","-T","db","psql","-U","forge","-Atc",
+                        "SELECT id FROM users WHERE subject='operator'")
+            run("exec","-T","db","psql","-U","forge","-c",
+                "UPDATE memberships SET status='active' WHERE status='disabled'")
+            key = f"quota:{ids[0]}:{local}:0"
+            run("exec","-T","queue","redis-cli","set",key,"300","EX","60")
+            try:
+                get(location)
+            except HTTPError as err:
+                assert err.code == 429 and err.headers["Retry-After"] == "60"
+            else:
+                raise AssertionError("Missing quota")
+            run("stop","queue")
+            try:
+                urlopen(request,timeout=30)
+            except HTTPError as err:
+                assert err.code == 503
+            else:
+                raise AssertionError("Sensitive work accepted during Redis outage")
+            print("Rate limits and Redis outage passed")
         finally:
             run("down", "--volumes")
 

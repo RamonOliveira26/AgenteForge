@@ -825,6 +825,28 @@
         "summary": "Me"
       }
     },
+    "/api/v1/csrf": {
+      "get": {
+        "operationId": "csrf_api_v1_csrf_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Csrf Api V1 Csrf Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Csrf"
+      }
+    },
     "/api/v1/incidents/{case_id}": {
       "get": {
         "operationId": "incident_api_v1_incidents__case_id__get",

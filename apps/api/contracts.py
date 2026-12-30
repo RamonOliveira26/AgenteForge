@@ -109,7 +109,10 @@ def install_contracts(app: FastAPI) -> None:
 
     @app.exception_handler(HTTPException)
     async def http(request: Request, exc: HTTPException) -> JSONResponse:
-        return problem(request, exc.status_code)
+        response = problem(request, exc.status_code)
+        if exc.status_code == 429:
+            response.headers["Retry-After"] = "60"
+        return response
 
     @app.exception_handler(Exception)
     async def unexpected(request: Request, exc: Exception) -> JSONResponse:

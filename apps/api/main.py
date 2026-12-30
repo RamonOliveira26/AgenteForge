@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from apps.api.audit import audit_routes
 from apps.api.auth import current, routes
 from apps.api.contracts import install_contracts
+from apps.api.guard import install_http
 from apps.api.lab import lab_routes
 from apps.api.members import LabDelivery, members
 from packages.core.runtime import VERSION, Settings, log, ready
@@ -33,6 +34,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     config = settings or Settings()
     app = FastAPI(title="AgentForge", version=VERSION, lifespan=lifespan)
     app.state.config = config
+    install_http(app,config)
     install_contracts(app)
     if config.profile == "lab" and config.local_demo:
         if config.lab_oidc:

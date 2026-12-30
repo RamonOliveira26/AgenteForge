@@ -50,9 +50,12 @@ def main() -> None:
                 sql(f"INSERT INTO web_sessions (id,issuer,subject) VALUES ('{digest}','{issuer}','{subject}')")
 
             def call(who: str, method: str, route: str, body: object = None, key: str = "") -> tuple[int, str]:
+                cookie = "af_session="+handles[who]
+                with urlopen(Request(base+"/csrf",headers={"Cookie":cookie}),timeout=10) as csrf:
+                    proof = json.load(csrf)["token"]
                 request = Request(base+route, data=json.dumps(body).encode() if body else None,
                                   headers={"Content-Type":"application/json","Origin":"http://127.0.0.1:5173",
-                                           "Idempotency-Key":key or str(uuid4()),"Cookie":"af_session="+handles[who]}, method=method)
+                                           "Idempotency-Key":key or str(uuid4()),"Cookie":cookie,"X-CSRF-Token":proof}, method=method)
                 try:
                     with urlopen(request,timeout=20) as response:
                         return response.status,response.read().decode()
