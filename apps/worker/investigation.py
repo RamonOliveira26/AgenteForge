@@ -45,6 +45,17 @@ def complete(conn: Connection,key: tuple[UUID,UUID],generation: int) -> None:
     """,(*key,generation))
 
 
+def defer_until_slot(conn: Connection, key: tuple[UUID, UUID], generation: int) -> bool:
+    result = conn.execute(
+        """
+        UPDATE outbox SET sent_at=NULL
+        WHERE tenant_id=%s AND run_id=%s AND generation=%s AND complete_at IS NULL
+        """,
+        (*key, generation),
+    )
+    return result.rowcount == 1
+
+
 def permitted(conn: Connection,run: dict[str,Any]) -> bool:
     membership = conn.execute("""
         SELECT m.roles FROM memberships m JOIN users u ON u.id=m.user_id
@@ -98,8 +109,12 @@ def consume(config: Settings,run_id: UUID,generation: int) -> bool:
         key=(run["tenant_id"],run_id)
         if run["state"]=="queued":
             free=conn.execute("SELECT slot_available(%s) AS free",(config.inference,)).fetchone()
-            if not free or not free["free"]:
+            if not free:
                 return False
+            if not free["free"]:
+                # Capacity is temporary. Commit a fresh delivery hint before ACK
+                # instead of waiting for the crash-recovery idle timeout.
+                return defer_until_slot(conn, key, generation)
         lease=acquire(conn,run_id,UUID(CONSUMER))
         if not lease:
             expired=conn.execute("""

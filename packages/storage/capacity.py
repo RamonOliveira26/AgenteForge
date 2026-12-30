@@ -55,8 +55,18 @@ def admit(conn: Connection, tenant: UUID) -> None:
     ).fetchone()
     if not row or not row["ok"]:
         raise HTTPException(429)
-    current = measure(conn, tenant)
-    if current.pending + current.running >= current.backlog:
+    # The lock and the write share this scoped transaction. ETA is display-only.
+    current = conn.execute(
+        """
+        SELECT (SELECT count(*) FROM runs
+                WHERE tenant_id=%s AND state IN ('queued','running','retry_wait')) AS active,
+               backlog FROM scheduling WHERE tenant_id=%s
+        """,
+        (tenant, tenant),
+    ).fetchone()
+    if not current:
+        raise HTTPException(503)
+    if current["active"] >= current["backlog"]:
         raise HTTPException(429)
 
 

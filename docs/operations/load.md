@@ -40,3 +40,28 @@ Intel Core i7-1255U, RAM 16 GB, Docker Engine 26.1.4, Compose 2.27.1, 12 CPUs l�
 As 27 coletas de recursos atingiram 808,68% de CPU agregada (100% por núcleo), 772,05 MiB, 24 conexões e 16 trabalhos na fila. Na janela estável foram até nove conexões e oito na fila. O plano da capacidade com cálculo de estimativa usou 119 blocos já em cache e 2,071 ms. Só a contagem de pendências usou um bloco e 0,038 ms. A consulta de consumo levou 1,827 ms. São observações individuais após o ensaio, sem inferir ganho de latência da API. Os intervalos de 30 s coincidem com o tempo para recuperação de mensagens pendentes no Redis. O ensaio mede esta máquina e este cenário, sem inferência real nem garantia para produção.
 
 Sample SHA-256 `3890c567eb2d41122725ed8cd45abb23abafaa8a29e9f5f1ff7aabf4f9625525`.
+
+## Repetition / Após os ajustes · 2026-12-30 10:29:36 UTC
+
+The measured delay matched the Redis pending timeout. When no slot is available the worker now marks the same incomplete generation for republication in PostgreSQL before acknowledging the delivery. A failed write or lost lease still leaves the hint recoverable. The request path keeps the scoped transaction, admission lock and backlog check but no longer aggregates the event history for a display estimate. The queue endpoint retains that estimate. No polling interval, resource limit, identity, dataset, pace or test code changed.
+
+```sh
+uv run --no-sync python scripts/check_load.py --stage after
+uv run --no-sync python scripts/compare_load.py .agentforge/load/before-20261230T101318Z .agentforge/load/after-20261230T102935Z
+```
+
+Substitua as pastas pelos seus horários de execução. O comparador confere hash das amostras, totais, percentis e configuração das duas campanhas e aplica os limites absolutos à segunda. Confirme também a máquina e os testes de autorização, concorrência e recuperação antes de aceitar alterações.
+
+| Stable window | Attempts | Errors | p95 before → after (ms) | p99 before → after (ms) | p95 margin (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Queue | 1111 | 0 | 143 → 112 | 180 → 138 | 388 |
+| Read | 1111 | 0 | 129 → 98 | 177 → 130 | 402 |
+| Admission | 1111 | 0 | 226 → 177 | 312 → 211 | 623 |
+| SSE | 1111 | 0 | 163 → 106 | 10001 → 141 | — |
+| Completion | 1111 | 0 | 2328 → 2683 | 30884 → 3374 | 7317 |
+
+**PASS na janela estável**. As 1.111 execuções terminaram sem duplicação. O p95 de espera subiu de 1.965 para 2.432 ms e o p95 até a conclusão aumentou 355 ms. O p99 de conclusão caiu 27,51 s. O pico continuou saturando o serviço. Em 135 admissões, 57 foram recusadas com HTTP 429 (42,2%, antes 41,9%). Das 92 leituras, 42 encontraram trabalho incompleto. Dois fluxos expiraram e o p95 de SSE piorou de 5.910 para 9.661 ms no pico. Não dimensione o serviço para esse ritmo.
+
+Across 28 snapshots, the highest aggregate CPU was 471.55%, memory 749.06 MiB, connections 11 and backlog 16. The full capacity plan took 1.959 ms versus 0.059 ms for the count alone. Resource peaks can fall between probes. Two runs cannot separate host variation from each change's contribution. No production capacity or model quality claim follows.
+
+Sample SHA-256 `78032860bbbcee881c9642ee68e085b8f751769356c96d3344da8dce1315ae66`.
