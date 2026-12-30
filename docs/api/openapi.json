@@ -315,6 +315,106 @@
         "title": "Decision",
         "type": "object"
       },
+      "Details": {
+        "additionalProperties": false,
+        "properties": {
+          "agent_version": {
+            "format": "uuid",
+            "title": "Agent Version",
+            "type": "string"
+          },
+          "audit": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Audit",
+            "type": "array"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
+          },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Ms"
+          },
+          "first_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Ms"
+          },
+          "legs": {
+            "items": {
+              "$ref": "#/components/schemas/Leg"
+            },
+            "title": "Legs",
+            "type": "array"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "wait_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wait Ms"
+          }
+        },
+        "required": [
+          "parent_id",
+          "agent_version",
+          "sources",
+          "legs",
+          "audit",
+          "duration_ms",
+          "first_ms",
+          "wait_ms",
+          "decision"
+        ],
+        "title": "Details",
+        "type": "object"
+      },
       "Draft": {
         "additionalProperties": false,
         "properties": {
@@ -911,6 +1011,48 @@
         "title": "Lab",
         "type": "object"
       },
+      "Leg": {
+        "additionalProperties": false,
+        "properties": {
+          "attempts": {
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "observed": {
+            "format": "date-time",
+            "title": "Observed",
+            "type": "string"
+          },
+          "step": {
+            "title": "Step",
+            "type": "string"
+          },
+          "units": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Units"
+          }
+        },
+        "required": [
+          "step",
+          "model",
+          "attempts",
+          "units",
+          "observed"
+        ],
+        "title": "Leg",
+        "type": "object"
+      },
       "Log": {
         "additionalProperties": false,
         "properties": {
@@ -1036,6 +1178,36 @@
           "code"
         ],
         "title": "Outcome",
+        "type": "object"
+      },
+      "Plan": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "ticket": {
+            "title": "Ticket",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "revision",
+          "ticket"
+        ],
+        "title": "Plan",
         "type": "object"
       },
       "Prompt": {
@@ -3396,6 +3568,28 @@
         "summary": "Summary"
       }
     },
+    "/api/v1/plans": {
+      "get": {
+        "operationId": "plans_api_v1_plans_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Plan"
+                  },
+                  "title": "Response Plans Api V1 Plans Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Plans"
+      }
+    },
     "/api/v1/prompts": {
       "get": {
         "operationId": "lookup_api_v1_prompts_get",
@@ -4015,6 +4209,46 @@
           }
         },
         "summary": "Cancel"
+      }
+    },
+    "/api/v1/runs/{run_id}/details": {
+      "get": {
+        "operationId": "details_api_v1_runs__run_id__details_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Details"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Details"
       }
     },
     "/api/v1/runs/{run_id}/events": {

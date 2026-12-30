@@ -1,6 +1,7 @@
 import {useEffect, useState, type ReactNode} from 'react'
 import {client} from './client'
-import {Dashboard,List} from './Dashboard'
+import {Dashboard} from './Dashboard'
+import {Runs} from './Runs'
 import {Flows} from './Flows'
 import {Agents} from './Agents'
 import {Investigation} from './Investigation'
@@ -120,6 +121,6 @@ function Area({route,access,locale}:ViewProps&{route:string}) {
   if(route==='workflows')return <Flows locale={locale} access={access}/>
   if(route==='agents')return <Agents access={access} locale={locale}/>
   if(route==='overview')return <><Dashboard locale={locale} access={access}/><Investigation locale={locale} execute={access.permissions.includes('execute')}/></>
-  if(route==='runs')return <><List locale={locale} access={access}/><Investigation locale={locale} execute={access.permissions.includes('execute')}/></>
+  if(route==='runs')return <Runs locale={locale} access={access}/>
   return <div className="empty">{pt?'Nenhum item para exibir nesta seção.':'No items to show in this section.'}</div>
 }

@@ -417,6 +417,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Plans */
+        get: operations["plans_api_v1_plans_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/prompts": {
         parameters: {
             query?: never;
@@ -583,6 +600,23 @@ export interface paths {
         put?: never;
         /** Cancel */
         post: operations["cancel_api_v1_runs__run_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{run_id}/details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Details */
+        get: operations["details_api_v1_runs__run_id__details_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1021,6 +1055,30 @@ export interface components {
              */
             verdict: "approved" | "denied";
         };
+        /** Details */
+        Details: {
+            /**
+             * Agent Version
+             * Format: uuid
+             */
+            agent_version: string;
+            /** Audit */
+            audit: string[];
+            /** Decision */
+            decision: string | null;
+            /** Duration Ms */
+            duration_ms: number | null;
+            /** First Ms */
+            first_ms: number | null;
+            /** Legs */
+            legs: components["schemas"]["Leg"][];
+            /** Parent Id */
+            parent_id: string | null;
+            /** Sources */
+            sources: string[];
+            /** Wait Ms */
+            wait_ms: number | null;
+        };
         /** Draft */
         Draft: {
             input_schema: components["schemas"]["Shape"];
@@ -1249,6 +1307,22 @@ export interface components {
              */
             workflow_version_id: string;
         };
+        /** Leg */
+        Leg: {
+            /** Attempts */
+            attempts: number;
+            /** Model */
+            model: string;
+            /**
+             * Observed
+             * Format: date-time
+             */
+            observed: string;
+            /** Step */
+            step: string;
+            /** Units */
+            units: number | null;
+        };
         /** Log */
         Log: {
             /** Items */
@@ -1294,6 +1368,20 @@ export interface components {
             code: number;
             /** Status */
             status: string;
+        };
+        /** Plan */
+        Plan: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Revision */
+            revision: number;
+            /** Ticket */
+            ticket: boolean;
         };
         /** Prompt */
         Prompt: {
@@ -2652,6 +2740,26 @@ export interface operations {
             };
         };
     };
+    plans_api_v1_plans_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"][];
+                };
+            };
+        };
+    };
     lookup_api_v1_prompts_get: {
         parameters: {
             query?: {
@@ -3029,6 +3137,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Run"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    details_api_v1_runs__run_id__details_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Details"];
                 };
             };
             /** @description Validation Error */
