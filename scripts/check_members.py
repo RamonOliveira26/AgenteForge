@@ -95,6 +95,24 @@ def main() -> None:
             assert json.loads(call("admin","GET",route)[1])["state"] == "archived"
             assert not json.loads(call("admin","GET","/agents")[1])["items"]
             print("Ownership, validation, concurrent edits and archive passed")
+            definition = {"system":"Cite evidence","template":"Case {{case}}","output":"json",
+                          "parameters":{"case":"text"},"example":{"case":"INC-001"}}
+            submission = {"definition":definition,"name":"queue","expected_revision":0}
+            status, raw = call("admin","POST","/prompts",submission)
+            assert status == 201,status
+            first=json.loads(raw)["id"]
+            prompt_path="/prompts/"+first
+            assert call("admin","POST","/prompts",submission)[0]==409
+            assert call("viewer","GET",prompt_path)[0]==404
+            assert call("admin","POST",prompt_path+"/preview",{"missing":42})[0]==422
+            literal={"case":"{{3+7}}"}
+            assert json.loads(call("admin","POST",prompt_path+"/preview",literal)[1])["user"]=='Case "{{3+7}}"'
+            changed = {**submission,"expected_revision":1,"definition":{**definition,"system":"Check sources"}}
+            second=json.loads(call("admin","POST","/prompts",changed)[1])["id"]
+            assert "Check sources" in call("admin","GET",f"/prompts/{second}/diff?previous={first}")[1]
+            assert len(json.loads(call("admin","GET","/prompts?parameter=case")[1])["items"])==2
+            assert sql("SELECT has_table_privilege('forge_app','prompts','UPDATE')")=="f"
+            print("Immutable prompt versions, preview, use and diff passed")
             token = issue(users["viewer"])
             sql("UPDATE invitations SET expires_at=now()-interval '1 minute'")
             assert call("viewer","POST","/invitations/redeem",{"token":token})[0] == 409

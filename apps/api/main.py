@@ -13,6 +13,7 @@ from apps.api.contracts import install_contracts
 from apps.api.guard import install_http
 from apps.api.lab import lab_routes
 from apps.api.members import LabDelivery, members
+from apps.api.prompts import prompts
 from packages.core.runtime import VERSION, Settings, log, ready
 
 
@@ -51,6 +52,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     if config.profile == "lab" and config.local_demo and config.lab_oidc:
         app.include_router(routes(config))
         app.include_router(members(config, LabDelivery()))
+        app.include_router(prompts(config))
         app.include_router(audit_routes(config))
         app.include_router(registry(config))
 
