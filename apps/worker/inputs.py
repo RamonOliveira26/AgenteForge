@@ -26,10 +26,16 @@ def scoped_inputs(conn: Connection, run: dict[str, Any]) -> None:
         raise GenerationError("policy")
     if row["name"] == "lab":
         return
-    if row["name"] != "triage-v1":
+    if not row["graph"]:
         raise GenerationError("policy")
     graph = Graph.model_validate(row["graph"])
     run["graph"] = graph
+    for node in graph.nodes:
+        if node.version and not conn.execute("""
+            SELECT 1 FROM agent_versions v WHERE v.id=%s AND v.tenant_id=%s
+            AND NOT EXISTS(SELECT 1 FROM disabled_versions d WHERE d.version_id=v.id)
+        """,(node.version,tenant)).fetchone():
+            raise GenerationError("policy")
     query = Query(
         incident_id=run["incident_id"],
         start=row["observed_at"] - timedelta(hours=1),

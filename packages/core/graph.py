@@ -52,6 +52,7 @@ class Graph(Strict):
     entry: Name
     finish: Name
     step_limit: int = Field(default=32, ge=1, le=96)
+    request_ticket: bool = False
 
     @model_validator(mode="after")
     def validate_graph(self) -> Self:

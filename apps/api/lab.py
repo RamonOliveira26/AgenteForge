@@ -86,13 +86,17 @@ def lab_routes(config: Settings) -> APIRouter:
             idempotency_key = str(reservation.id)
             digest = reservation.digest
             target = conn.execute("""
-                SELECT o.id FROM organizations o
+                SELECT o.id,w.graph,w.name FROM organizations o
                 JOIN workflow_versions w ON w.tenant_id=o.id
                 JOIN incidents i ON i.tenant_id=o.id
                 WHERE w.id=%s AND i.incident_id=%s
             """, (body.workflow_version_id, body.incident_id)).fetchone()
             if not target:
                 raise HTTPException(404)
+            if body.request_ticket and target["name"] not in {"lab","triage-v1"} and not (
+                target["graph"] and target["graph"].get("request_ticket")
+            ):
+                raise HTTPException(403)
             org = target["id"]
             admit(conn,org)
             created = conn.execute("""

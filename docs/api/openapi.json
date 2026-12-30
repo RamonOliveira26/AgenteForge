@@ -594,6 +594,11 @@
             "title": "Nodes",
             "type": "array"
           },
+          "request_ticket": {
+            "default": false,
+            "title": "Request Ticket",
+            "type": "boolean"
+          },
           "step_limit": {
             "default": 32,
             "maximum": 96.0,
@@ -1641,6 +1646,31 @@
           "properties"
         ],
         "title": "Shape",
+        "type": "object"
+      },
+      "Simulation": {
+        "additionalProperties": false,
+        "properties": {
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Permissions",
+            "type": "array"
+          },
+          "steps": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "steps",
+          "permissions"
+        ],
+        "title": "Simulation",
         "type": "object"
       },
       "Snapshot": {
@@ -4426,6 +4456,26 @@
       }
     },
     "/api/v1/workflows": {
+      "get": {
+        "operationId": "listing_api_v1_workflows_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Workflow"
+                  },
+                  "title": "Response Listing Api V1 Workflows Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Listing"
+      },
       "post": {
         "operationId": "create_api_v1_workflows_post",
         "requestBody": {
@@ -4461,6 +4511,44 @@
           }
         },
         "summary": "Create"
+      }
+    },
+    "/api/v1/workflows/simulate": {
+      "post": {
+        "operationId": "simulate_api_v1_workflows_simulate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftGraph"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Simulation"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Simulate"
       }
     },
     "/api/v1/workflows/{workflow_id}": {

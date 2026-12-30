@@ -750,10 +750,28 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Listing */
+        get: operations["listing_api_v1_workflows_get"];
         put?: never;
         /** Create */
         post: operations["create_api_v1_workflows_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workflows/simulate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Simulate */
+        post: operations["simulate_api_v1_workflows_simulate_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1101,6 +1119,11 @@ export interface components {
             finish: string;
             /** Nodes */
             nodes: components["schemas"]["Node"][];
+            /**
+             * Request Ticket
+             * @default false
+             */
+            request_ticket: boolean;
             /**
              * Step Limit
              * @default 32
@@ -1536,6 +1559,13 @@ export interface components {
              * @constant
              */
             type: "object";
+        };
+        /** Simulation */
+        Simulation: {
+            /** Permissions */
+            permissions: string[];
+            /** Steps */
+            steps: string[];
         };
         /** Snapshot */
         Snapshot: {
@@ -3321,6 +3351,26 @@ export interface operations {
             };
         };
     };
+    listing_api_v1_workflows_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Workflow"][];
+                };
+            };
+        };
+    };
     create_api_v1_workflows_post: {
         parameters: {
             query?: never;
@@ -3341,6 +3391,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Workflow"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    simulate_api_v1_workflows_simulate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftGraph"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Simulation"];
                 };
             };
             /** @description Validation Error */
