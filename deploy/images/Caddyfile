@@ -1,0 +1,32 @@
+{
+    admin off
+    persist_config off
+    auto_https off
+    grace_period 25s
+}
+:8080 {
+    header {
+        -Server
+        X-Content-Type-Options nosniff
+        Referrer-Policy no-referrer
+        Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+    }
+    handle /healthz {
+        respond "ok"
+    }
+    handle /readyz {
+        respond "ready"
+    }
+    handle /version {
+        header Content-Type application/json
+        respond `{"version":"{$AF_BUILD_VERSION}","revision":"{$AF_BUILD_REVISION}"}`
+    }
+    handle /api/* {
+        respond 404
+    }
+    handle {
+        root * /www
+        try_files {path} /index.html
+        file_server
+    }
+}

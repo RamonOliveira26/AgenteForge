@@ -1,4 +1,5 @@
 import logging
+import os
 import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -115,7 +116,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return Health(status="ready")
 
     @app.get("/version")
-    def version() -> Version:
+    def version(response: Response) -> Version:
+        revision = os.environ.get("AF_BUILD_REVISION", "development")
+        if re.fullmatch(r"[0-9a-f]{40}|preview-[0-9a-f]{64}|development", revision):
+            response.headers["X-AgentForge-Revision"] = revision
         return Version(version=VERSION)
 
     return app
