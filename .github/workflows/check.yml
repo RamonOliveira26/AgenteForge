@@ -1,12 +1,17 @@
-name: Lab verification
-on:
+name: AgentForge quality
+"on":
   pull_request:
+  push:
+    branches: [main]
+concurrency:
+  group: quality-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
-  phase-1:
+  engineering:
     runs-on: ubuntu-24.04
-    timeout-minutes: 150
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -22,5 +27,60 @@ jobs:
           echo "$RUNNER_TEMP/uv-cli/bin" >> "$GITHUB_PATH"
           npm install --global --ignore-scripts pnpm@11.25.0
       - run: make setup
+      - run: make check STEP=085
+      - run: uv run --no-sync python scripts/check_ci.py
+      - run: uv run --no-sync pytest -q --cov=packages.core --cov-report=term-missing --cov-fail-under=85
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: "24.24.0"
+          package-manager-cache: false
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/uv-cli"
+          "$RUNNER_TEMP/uv-cli/bin/pip" install uv==0.14.0
+          echo "$RUNNER_TEMP/uv-cli/bin" >> "$GITHUB_PATH"
+          npm install --global --ignore-scripts pnpm@11.25.0
+      - run: make setup
+      - run: bash ops/ci-tools.sh cluster
       - run: pnpm --dir apps/web exec playwright install --with-deps chromium firefox
       - run: make verify PHASE=8
+  supply:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: "24.24.0"
+          package-manager-cache: false
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/uv-cli"
+          "$RUNNER_TEMP/uv-cli/bin/pip" install uv==0.14.0
+          echo "$RUNNER_TEMP/uv-cli/bin" >> "$GITHUB_PATH"
+          npm install --global --ignore-scripts pnpm@11.25.0
+      - run: make setup
+      - run: bash ops/ci-tools.sh scanner
+      - run: docker build -f ops/lab.Dockerfile -t agentforge-lab:dev .
+      - run: trivy image --cache-dir .agentforge/trivy --download-db-only --disable-telemetry
+      - run: make supply-chain
+  trusted-revision:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.ref_protected
+    needs: [engineering, integration, supply]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
