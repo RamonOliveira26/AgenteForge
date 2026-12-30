@@ -13,6 +13,8 @@ from packages.models.deterministic import Deterministic
 from packages.models.ollama import Ollama
 from packages.models.routing import Candidate, Policy, Router
 from packages.storage.budget import dispatch, reserve, settle
+from packages.storage.lab import connect
+from packages.storage.scope import bind
 from packages.storage.usage import Connection, record
 
 
@@ -69,32 +71,36 @@ def investigate(
     policy = Policy(tenant, task, "lab", Decimal(0), config.profile)
 
     def hold(candidate: Candidate, attempt: UUID) -> None:
-        reserve(
-            conn,
-            tenant,
-            run,
-            agent_id,
-            attempt,
-            len((req.system + req.user).encode()) + 256,
-            req.limit,
-            paid=False,
-        )
-        dispatch(conn, attempt)
+        with connect(config) as ledger:
+            bind(ledger,tenant)
+            reserve(
+                ledger,
+                tenant,
+                run,
+                agent_id,
+                attempt,
+                len((req.system + req.user).encode()) + 256,
+                req.limit,
+                paid=False,
+            )
+            dispatch(ledger, attempt)
 
     def complete(candidate: Candidate, attempt: UUID, result: Result | None) -> None:
         usage = result.done.usage if result else None
-        record(
-            conn,
-            tenant,
-            run,
-            task,
-            name,
-            result.done.model if result else model,
-            attempt,
-            usage,
-            None,
-        )
-        settle(conn, attempt, usage)
+        with connect(config) as ledger:
+            bind(ledger,tenant)
+            record(
+                ledger,
+                tenant,
+                run,
+                task,
+                name,
+                result.done.model if result else model,
+                attempt,
+                usage,
+                None,
+            )
+            settle(ledger, attempt, usage)
 
     decision = Router([option]).generate(policy, req, reserve=hold, settle=complete)
     if decision.result.done.finish != "stop":

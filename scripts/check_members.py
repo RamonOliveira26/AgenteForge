@@ -221,6 +221,15 @@ with local_scope(Settings()) as conn:
             assert call("viewer","POST",denied,{"expected_revision":1})[0] == 422
             sql(f"UPDATE memberships SET roles=ARRAY['Viewer'] WHERE user_id='{boreal_user}'")
             print("Two workflows, revision stability, tools, disabled and cross-tenant references passed")
+            org=sql("SELECT id FROM organizations WHERE name='Aurora'")
+            other=sql("SELECT id FROM organizations WHERE name='Boreal'")
+            checkpoint=Path("scripts/check_checkpoint.py").read_text()
+            for operation in ("start","denied","finish"):
+                run("exec","-T","api","python","-c",checkpoint,org,run_id,other,operation)
+            sql(f"UPDATE runs SET checkpoint_schema=2 WHERE id='{run_id}'")
+            run("exec","-T","api","python","-c",checkpoint,org,run_id,other,"incompatible")
+            sql(f"UPDATE runs SET checkpoint_schema=1 WHERE id='{run_id}'")
+            print("Process restart, checkpoint scope and version checks passed")
             token = issue(users["viewer"])
             sql("UPDATE invitations SET expires_at=now()-interval '1 minute'")
             assert call("viewer","POST","/invitations/redeem",{"token":token})[0] == 409

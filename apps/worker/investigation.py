@@ -9,6 +9,7 @@ from packages.core.investigation import Report, Source
 from packages.core.policy import allowed
 from packages.core.runtime import Settings, ready
 from packages.models.base import GenerationError
+from packages.storage.checkpoints import checkpoint_scope
 from packages.storage.scope import local_scope
 
 
@@ -19,7 +20,7 @@ def consume(config: Settings) -> bool:
             JOIN incidents i USING (tenant_id, incident_id)
             JOIN organizations o ON o.id=r.tenant_id
             WHERE r.state='queued' AND o.name='Aurora'
-            ORDER BY r.created_at,r.id LIMIT 1 FOR UPDATE OF r SKIP LOCKED
+            ORDER BY r.created_at,r.id LIMIT 1 FOR NO KEY UPDATE OF r SKIP LOCKED
         """).fetchone()
         if not run:
             return False
@@ -46,7 +47,10 @@ def consume(config: Settings) -> bool:
             INSERT INTO events (tenant_id,run_id,sequence,kind) VALUES (%s,%s,2,'running')
         """, key)
         try:
-            pinned=conn.execute("SELECT version_id FROM run_agents WHERE run_id=%s",(run["id"],)).fetchone()
+            pinned=conn.execute("""
+                SELECT version_id FROM run_agents a WHERE run_id=%s AND NOT EXISTS
+                (SELECT 1 FROM disabled_versions d WHERE d.version_id=a.version_id)
+            """,(run["id"],)).fetchone()
             if not pinned:
                 raise GenerationError("policy")
             node=Node(name="investigator",version=pinned["version_id"],kind="agent",
@@ -57,7 +61,8 @@ def consume(config: Settings) -> bool:
                 outcome=investigate(conn,config,*key,[Source(**s) for s in values[0]["sources"]])
                 return outcome.model_dump()
 
-            state=compile_plan(graph,execute)({"sources":run["sources"]})
+            with checkpoint_scope(config,*key) as (saver,params):
+                state=compile_plan(graph,execute,saver=saver,params=params)({"sources":run["sources"]})
             report=Report.model_validate(state["steps"][node.name]["output"])
         except (GenerationError, ValueError):
             conn.execute("UPDATE runs SET state='failed',version=version+1 WHERE tenant_id=%s AND id=%s",key)

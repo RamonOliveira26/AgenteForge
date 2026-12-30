@@ -5,7 +5,8 @@ from collections.abc import Callable
 from time import time
 from typing import Annotated, Any, TypedDict
 
-from langchain_core.runnables import RunnableLambda
+from langchain_core.runnables import RunnableConfig, RunnableLambda
+from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
 
 from packages.core.graph import Graph, Node
@@ -35,7 +36,7 @@ class State(TypedDict):
 
 
 def compile_plan(
-    graph: Graph, invoke: Execute, clock: Callable[[], float] = time
+    graph: Graph, invoke: Execute, clock: Callable[[], float] = time, *, saver: BaseCheckpointSaver[Any]|None=None, params: RunnableConfig|None=None
 ) -> Callable[[Payload], State]:
     plan = Graph.model_validate(graph.model_dump())
     builder = StateGraph(State)
@@ -89,12 +90,25 @@ def compile_plan(
         if parents:
             builder.add_edge(parents, node.name)
     builder.add_edge(plan.finish, END)
-    compiled = builder.compile()
+    compiled = builder.compile(checkpointer=saver)
 
     def execute(data: Payload) -> State:
         bounded(data)
         initial: State = {"data": data, "steps": {}}
-        outcome = compiled.invoke(initial, config={"recursion_limit": plan.step_limit + 2})
+        options: RunnableConfig = params.copy() if params else {}
+        options["recursion_limit"]=plan.step_limit+2
+        previous=compiled.get_state(options) if saver else None
+        if previous and previous.values:
+            if previous.values.get("data")!=data:
+                raise ValueError("Checkpoint input differs")
+            if not previous.next:
+                completed=previous.values["steps"]
+                if plan.finish not in completed or completed[plan.finish]["skipped"]:
+                    raise ValueError("Invalid completed checkpoint")
+                return State(data=data,steps=completed)
+            outcome=compiled.invoke(None,config=options,durability="sync")
+        else:
+            outcome=compiled.invoke(initial,config=options,durability="sync" if saver else None)
         steps = outcome["steps"]
         if steps[plan.finish]["skipped"]:
             raise ValueError("No terminal result")

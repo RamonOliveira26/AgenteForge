@@ -17,6 +17,10 @@ class Start(Contract):
     strategy: Literal["single", "multi"]
 
 
+class Replay(Contract):
+    parent_id: UUID
+
+
 class Lab(Contract):
     workflow_version_id: UUID
     incidents: list[Incident]
@@ -101,6 +105,49 @@ def lab_routes(config: Settings) -> APIRouter:
                 raise HTTPException(409)
             result = Run(**row)
             reservation.finish(conn, result.model_dump(mode='json'))
+            response.headers["Location"] = f"/api/v1/runs/{result.id}"
+            return result
+
+    @router.post("/runs/{run_id}/replay", status_code=202)
+    def replay(request: Request, run_id: UUID, response: Response,
+               idempotency_key: Annotated[str, Header(min_length=1, max_length=128)]) -> Run:
+        with local_scope(config) as conn:
+            actor = authorize(conn, config, request, "execute")
+            reservation = claim(conn, actor, "replay", idempotency_key, Replay(parent_id=run_id))
+            if reservation.cached:
+                result = Run.model_validate(reservation.cached)
+            else:
+                parent = conn.execute("""
+                    SELECT state FROM runs WHERE tenant_id=%s AND id=%s FOR SHARE
+                """, (actor.tenant_id, run_id)).fetchone()
+                if not parent:
+                    raise HTTPException(404)
+                if parent["state"] not in {"failed", "succeeded", "cancelled", "expired"}:
+                    raise HTTPException(409)
+                row = conn.execute("""
+                    INSERT INTO runs (tenant_id,workflow_version_id,incident_id,strategy,
+                                      key,body_hash,requested_by,parent_id)
+                    SELECT tenant_id,workflow_version_id,incident_id,strategy,%s,%s,%s,id
+                    FROM runs WHERE tenant_id=%s AND id=%s
+                    RETURNING id,workflow_version_id,incident_id,strategy,state,version,created_at
+                """, (str(reservation.id), reservation.digest, actor.user_id, actor.tenant_id,
+                      run_id)).fetchone()
+                if not row:
+                    raise HTTPException(409)
+                result = Run(**row)
+                pins = conn.execute("""
+                    INSERT INTO run_agents (tenant_id,run_id,version_id)
+                    SELECT tenant_id,%s,version_id FROM run_agents
+                    WHERE tenant_id=%s AND run_id=%s AND NOT EXISTS (
+                        SELECT 1 FROM run_agents a JOIN disabled_versions d USING (version_id)
+                        WHERE a.run_id=%s AND a.tenant_id=%s)
+                """, (result.id, actor.tenant_id, run_id, run_id, actor.tenant_id))
+                if not pins.rowcount:
+                    raise HTTPException(409)
+                conn.execute("""
+                    INSERT INTO events (tenant_id,run_id,sequence,kind) VALUES (%s,%s,1,'queued')
+                """, (actor.tenant_id, result.id))
+                reservation.finish(conn, result.model_dump(mode="json"))
             response.headers["Location"] = f"/api/v1/runs/{result.id}"
             return result
 

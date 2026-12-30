@@ -11,6 +11,7 @@ from psycopg import sql
 
 from packages.core.runtime import Settings
 from packages.storage.baseline import seed_baseline
+from packages.storage.checkpoints import setup_checkpoints
 from packages.storage.lab import connect, seed
 
 
@@ -22,6 +23,7 @@ def migrate() -> None:
     if not re.fullmatch("[a-f0-9]{64}", password):
         raise RuntimeError("Invalid application credentials")
     command.upgrade(Config("alembic.ini"), "head")
+    setup_checkpoints(config)
     with psycopg.connect(config.database_url.get_secret_value()) as conn:
         conn.execute(sql.SQL("ALTER ROLE forge_app PASSWORD {}").format(sql.Literal(password)))
         realm = Path("/run/forge-realm.json")

@@ -56,6 +56,24 @@ def verify_baseline(base: str,cookie: str,get: Callable[[str],Any],run: Callable
     assert sql("SELECT count(*) FROM reservations WHERE state='settled'")=="3"
     assert sql("SELECT count(*) FROM audit_log WHERE action='run.succeeded'")=="3"
     print("Three synthetic cases, abstention, version, usage, reservations and audit passed")
+    replay = Request(base+route+"/replay", data=b"{}", headers={
+        "Idempotency-Key":"repeat", "Cookie":cookie, "Content-Type":"application/json",
+        "Origin":"http://127.0.0.1:5173", "X-CSRF-Token":get("/api/v1/csrf")["token"]})
+    children = set()
+    for _ in range(2):
+        with urlopen(replay, timeout=30) as response:
+            assert response.status == 202 and response.headers["Location"] != route
+            children.add(response.headers["Location"])
+    assert len(children) == 1
+    assert sql("""SELECT count(*) FROM runs c JOIN run_agents a ON a.run_id=c.id
+        JOIN run_agents p ON p.run_id=c.parent_id AND p.version_id=a.version_id
+        WHERE c.id<>c.parent_id""") == "1"
+    child = children.pop()
+    deadline = monotonic()+90
+    while monotonic() < deadline and get(child)["state"] != "succeeded":
+        sleep(1)
+    assert get(child+"/report") == get(route+"/report")
+    print("Idempotent child replay with pinned version and independent result passed")
 
 
 def main(baseline: bool=False) -> None:
