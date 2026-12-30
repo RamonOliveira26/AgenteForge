@@ -265,7 +265,7 @@ for _ in range(2):
     print("Two API replicas, reconnection, expired cursor and revocation on an open stream passed")
 
 
-def main(baseline: bool=False,runtime: bool=False,approval: bool=False,tracing:bool=False,metrics:bool=False,boards:bool=False,alerts:bool=False) -> None:
+def main(baseline: bool=False,runtime: bool=False,approval: bool=False,tracing:bool=False,metrics:bool=False,boards:bool=False,alerts:bool=False,agentops:bool=False) -> None:
     project = "af-db-" + secrets.token_hex(6)
     with TemporaryDirectory() as folder:
         path = Path(folder) / "lab.env"
@@ -276,6 +276,8 @@ def main(baseline: bool=False,runtime: bool=False,approval: bool=False,tracing:b
         env.update(LAB_API_PORT="0",REALM_PATH=realm.as_posix())
         cookie = "af_session="+secrets.token_urlsafe(48)
 
+        if agentops:
+            tracing=alerts=True
         if boards:
             metrics=True
             password=secrets.token_urlsafe(36)
@@ -324,6 +326,10 @@ def main(baseline: bool=False,runtime: bool=False,approval: bool=False,tracing:b
             if boards:
                 from check_dashboards import verify_boards
                 verify_boards(base,cookie,get,run,password)
+                return
+            if agentops:
+                from check_trace import verify_trace
+                verify_trace(base,cookie,get,run,agentops=True)
                 return
             if alerts:
                 from check_alerts import verify_notifications

@@ -13,7 +13,7 @@ from uuid import UUID
 
 
 def verify_trace(
-    base: str, cookie: str, get: Callable[[str], Any], run: Callable[..., str]
+    base: str, cookie: str, get: Callable[[str], Any], run: Callable[..., str], *, agentops: bool=False
 ) -> None:
     def sql(query: str) -> str:
         return run(
@@ -51,6 +51,8 @@ def verify_trace(
 
     workflow = post("showcase", {}, admin)["workflow_version_id"]
     body = {"incident_id": "INC-001", "workflow_version_id": workflow, "strategy": "single"}
+    if agentops:
+        body["request_ticket"]=True
     run_id = UUID(post("runs", body, cookie)["id"])
     trace_id = sql(f"SELECT split_part(traceparent,'-',2) FROM run_traces WHERE run_id='{run_id}'")
     assert re.fullmatch("[0-9a-f]{32}", trace_id)
@@ -82,6 +84,9 @@ with Redis.from_url(settings.redis_url.get_secret_value()) as queue:
 """,
     )
     run("up", "-d", "--wait", "worker")
+    if agentops:
+        from check_agentops import decide
+        decide(base,run_id,admin,cookie,sql,get,post)
     deadline = monotonic() + 120
     route = f"/api/v1/runs/{run_id}"
     while get(route)["state"] != "succeeded":
@@ -100,6 +105,8 @@ with Redis.from_url(settings.redis_url.get_secret_value()) as queue:
         "tool.read",
         "model.generate",
     }
+    if agentops:
+        required.add("tool.ticket")
     deadline = monotonic() + 60
     names: list[str] = []
     while monotonic() < deadline:
@@ -137,6 +144,9 @@ with Redis.from_url(settings.redis_url.get_secret_value()) as queue:
     ):
         if marker in logs or marker in json.dumps(payload):
             raise AssertionError("Private data in observability output")
+    if agentops:
+        from check_agentops import bundle
+        bundle(run_id,get,sql,run,workflow,trace_id,names)
     print(
         "Trace path, delayed outbox, retry, unique result and redaction passed",
         trace_id,

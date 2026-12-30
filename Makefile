@@ -36,6 +36,10 @@ demo: up
 smoke:
 	$(PYTHON) scripts/quality.py smoke
 
+.PHONY: verify-agentops
+verify-agentops:
+	$(PYTHON) scripts/check_agentops.py
+
 .PHONY: benchmark-agents
 benchmark-agents:
 	$(PYTHON) scripts/quality.py benchmark $(BENCH_ARGS)
