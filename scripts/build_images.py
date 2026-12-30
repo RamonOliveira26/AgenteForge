@@ -24,7 +24,8 @@ EXACT = {
     "apps/web/package.json",
     "deploy/images/runtime.Dockerfile",
     "deploy/images/web.Dockerfile",
-    "deploy/images/Caddyfile",
+    "deploy/images/static.go",
+    "deploy/images/static_test.go",
 }
 
 
@@ -124,7 +125,7 @@ def audit_member(name: str, role: str) -> None:
     if role != "migrate" and name.startswith("srv/packages/storage/versions/"):
         raise ValueError("Migration leaked into service")
     if role == "web" and not (
-        name in {"usr/bin/caddy", "etc/Caddyfile", "www/index.html"}
+        name in {"console", "www/index.html"}
         or (name.startswith("www/assets/") and path.suffix in {".svg", ".css", ".js", ".woff2"})
     ):
         raise ValueError("Unexpected static file")

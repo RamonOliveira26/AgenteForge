@@ -7,12 +7,15 @@ COPY apps/web/index.html ./
 COPY apps/web/src src
 RUN pnpm exec vite build
 
-FROM caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0 AS server
+FROM golang:alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS server
+WORKDIR /src
+COPY deploy/images/static.go deploy/images/static_test.go ./
+ENV CGO_ENABLED=0 GOCACHE=/tmp/go-cache GOTOOLCHAIN=local
+RUN --network=none --mount=type=tmpfs,target=/tmp go test -p 2 static.go static_test.go && \
+    go build -p 2 -trimpath -o /console static.go
 FROM scratch AS web
-COPY --from=server /usr/bin/caddy /usr/bin/caddy
+COPY --from=server /console /console
 COPY --from=builder /build/dist /www
-COPY deploy/images/Caddyfile /etc/Caddyfile
-ENV XDG_CONFIG_HOME=/tmp/config XDG_DATA_HOME=/tmp/data HOME=/tmp
 ARG REVISION
 ARG VERSION
 LABEL org.opencontainers.image.revision=$REVISION \
@@ -22,4 +25,4 @@ ENV AF_BUILD_REVISION=$REVISION AF_BUILD_VERSION=$VERSION
 USER 65532:65532
 STOPSIGNAL SIGTERM
 EXPOSE 8080
-CMD ["/usr/bin/caddy","run","--config","/etc/Caddyfile","--adapter","caddyfile"]
+CMD ["/console"]

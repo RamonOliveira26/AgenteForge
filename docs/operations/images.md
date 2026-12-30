@@ -6,7 +6,7 @@ Run `uv run --no-sync python scripts/check_images.py` with Git, Docker BuildKit 
 | --- | --- | --- | --- |
 | api | Uvicorn on 8100 | /healthz, /readyz, /version and X-AgentForge-Revision | SIGTERM, allow active requests 25 s |
 | worker | Python consumer | --health checks schema and Redis, heartbeat in lab | SIGTERM, finish current tick |
-| web | Caddy on 8080 | /healthz, /readyz, /version with revision | SIGTERM, 25 s grace |
+| web | Go static server on 8080 | /healthz, /readyz, /version with revision | SIGTERM, 25 s grace |
 | migrate | One locked schema operation | Successful exit | Job fails on interruption, inspect state before retry |
 
 O processo roda com UID e GID 65532. Apenas `/tmp` é gravável na raiz dos serviços de aplicação. No ensaio, o migrador e a API recebem os incidentes por montagem local somente leitura. Os arquivos de exemplo, dados do usuário, gabaritos e credenciais ficam fora do contexto de build. A interface entrega arquivos estáticos e espera que o ingresso direcione `/api` para o backend na mesma origem. Os endpoints de saúde não garantem que a identidade ou o modelo reais estejam qualificados.
