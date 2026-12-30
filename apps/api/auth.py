@@ -1,6 +1,8 @@
 """Local authorization-code flow. Only opaque handles cross the browser boundary."""
 import base64
 import hashlib
+import os
+import re
 import secrets
 from typing import Any, Literal
 from urllib.parse import urlencode
@@ -14,7 +16,16 @@ from pydantic import BaseModel
 from packages.core.runtime import Settings
 from packages.storage.lab import connect
 
-ORIGIN = "http://127.0.0.1:5173"
+
+def trusted_origin(value: str) -> str:
+    if value == "http://127.0.0.1:5173":
+        return value
+    if len(value)>208 or not re.fullmatch(r"https://(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}",value):
+        raise ValueError("Expected a single HTTPS origin")
+    return value
+
+
+ORIGIN = trusted_origin(os.getenv("AF_PUBLIC_ORIGIN","http://127.0.0.1:5173"))
 ISSUER = "http://127.0.0.1:18180/realms/forge"
 INTERNAL = "http://identity:8080/realms/forge/protocol/openid-connect"
 CALLBACK = ORIGIN + "/api/v1/auth/callback"
@@ -31,7 +42,7 @@ def digest(value: str) -> str:
 
 
 def cookie(response: Response, name: str, value: str, age: int) -> None:
-    response.set_cookie(name, value, max_age=age, path="/api/v1", httponly=True, samesite="lax")
+    response.set_cookie(name, value, max_age=age, path="/api/v1", httponly=True, samesite="lax", secure=ORIGIN.startswith("https://"))
 
 
 def verify_id(token: str, keys: dict[str, Any], nonce: str) -> str:

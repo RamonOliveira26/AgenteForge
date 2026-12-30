@@ -105,6 +105,17 @@ spec:
             limits: {cpu: "1", memory: {{ ternary "96Mi" "512Mi" $web }}}
           {{ if not $web }}
           env:
+            {{ if ne $role "migrate" }}
+            - name: AF_METRICS_SERVICE
+              value: {{ $role }}
+            - name: AF_METRICS_POD_IP
+              valueFrom:
+                fieldRef: {fieldPath: status.podIP}
+            {{ end }}
+            {{ if and $v.edge.enabled (eq $role "api") }}
+            - name: AF_PUBLIC_ORIGIN
+              value: "https://{{ $v.edge.host }}"
+            {{ end }}
             - name: AF_PROFILE
               value: {{ $v.profile | quote }}
             - name: AF_LOCAL_DEMO

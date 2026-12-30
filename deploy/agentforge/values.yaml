@@ -14,3 +14,9 @@ bindings:
 fixtures: af-fixtures
 installMigration: true
 labAuth: false
+edge:
+  enabled: false
+  host: forge.invalid
+  tlsSecret: af-ingress
+  controller: traefik
+  namespace: kube-system

@@ -88,4 +88,4 @@ def serve(service: Literal["api", "worker"]) -> None:
         from packages.storage.measurements import Ledger
 
         registry.register(Ledger())
-    start_http_server(9411, addr=gethostbyname(service + "-metrics"), registry=registry)
+    start_http_server(9411, addr=getenv("AF_METRICS_POD_IP") or gethostbyname(service + "-metrics"), registry=registry)

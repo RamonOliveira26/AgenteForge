@@ -14,6 +14,7 @@ def render() -> None:
     for profile in ("local", "staging", "production"):
         args = ["helm", "template", "forge", CHART, "-f", CHART + "/values-" + profile + ".yaml"]
         if profile != "local":
+            args.extend(["--set","edge.enabled=true,edge.host=forge.example.org"])
             invalid = subprocess.run(args, capture_output=True, check=False)
             assert invalid.returncode and b"require repository and digest" in invalid.stderr
             for role in ("api", "worker", "migrate", "web"):
@@ -32,12 +33,14 @@ def render() -> None:
         )
 
 
-def install(lab: Lab, assets: dict[str, Any], ns: str = "forge") -> dict[str, Any]:
+def install(lab: Lab, assets: dict[str, Any], ns: str = "forge", *, tls:bool=False) -> dict[str, Any]:
     values = lab.folder / (ns + ".json")
     values.write_text(
         json.dumps({"images": {name: value["image"] for name, value in assets.items()}})
     )
     args = ["forge", CHART, "-f", CHART + "/values-local.yaml", "-f", str(values)]
+    if tls:
+        args.extend(["--set","edge.enabled=true"])
     rendered = lab.helm("template", *args, ns=ns)
     lab.kubectl("apply", "--dry-run=server", "--validate=strict", "-f", "-", data=rendered, ns=ns)
     try:

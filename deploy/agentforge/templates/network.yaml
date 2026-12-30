@@ -1,0 +1,124 @@
+{{- $edge := .Values.edge }}
+{{- $instance := .Release.Name }}
+{{- if and (not $edge.enabled) (ne .Values.profile "lab") }}{{ fail "external profiles require HTTPS" }}{{ end }}
+{{- if and (ne .Values.profile "lab") (hasSuffix ".invalid" $edge.host) }}{{ fail "external hostname required" }}{{ end }}
+{{- if $edge.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $instance }}
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+spec:
+  ingressClassName: {{ $edge.controller }}
+  tls:
+    - hosts: [{{ $edge.host | quote }}]
+      secretName: {{ $edge.tlsSecret }}
+  rules:
+    - host: {{ $edge.host | quote }}
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $instance }}-api
+                port: {name: http}
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $instance }}-web
+                port: {name: http}
+{{- end }}
+{{- range $role := list "api" "worker" "web" "migrate" "db" "queue" "observer" }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $instance }}-{{ $role }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: {{ $role }}
+      {{ if not (has $role (list "db" "queue")) }}
+      app.kubernetes.io/instance: {{ $instance }}
+      {{ end }}
+  policyTypes: [Ingress, Egress]
+  {{ if or (has $role (list "worker" "api" "db" "queue")) (and $edge.enabled (eq $role "web")) }}
+  ingress:
+    {{ if and $edge.enabled (has $role (list "api" "web")) }}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $edge.namespace }}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ $edge.controller }}
+      ports:
+        - protocol: TCP
+          port: {{ ternary 8100 8080 (eq $role "api") }}
+    {{ end }}
+    {{ if has $role (list "worker" "api") }}
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ $instance }}
+              app.kubernetes.io/component: observer
+      ports: [{protocol: TCP, port: 9411}]
+    {{ end }}
+    {{ if has $role (list "db" "queue") }}
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ $instance }}
+            matchExpressions:
+              - key: app.kubernetes.io/component
+                operator: In
+                values: {{ if eq $role "db" }}[api, worker, migrate]{{ else }}[api, worker]{{ end }}
+      ports: [{protocol: TCP, port: {{ ternary 5432 6379 (eq $role "db") }}}]
+    {{ end }}
+  {{ end }}
+  {{ if has $role (list "api" "worker" "migrate" "observer") }}
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+          podSelector:
+            matchLabels: {k8s-app: kube-dns}
+      ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
+    {{ if eq $role "observer" }}
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ $instance }}
+            matchExpressions:
+              - {key: app.kubernetes.io/component, operator: In, values: [api, worker]}
+      ports: [{protocol: TCP, port: 9411}]
+    {{ else }}
+    - to:
+        - podSelector:
+            matchLabels: {app.kubernetes.io/component: db}
+      ports: [{protocol: TCP, port: 5432}]
+    {{ if ne $role "migrate" }}
+    - to:
+        - podSelector:
+            matchLabels: {app.kubernetes.io/component: queue}
+      ports: [{protocol: TCP, port: 6379}]
+    {{ if eq $role "api" }}
+    - to:
+        - podSelector:
+            matchLabels: {app.kubernetes.io/component: identity}
+      ports: [{protocol: TCP, port: 8080}]
+    {{ else }}
+    - to:
+        - podSelector:
+            matchLabels: {app.kubernetes.io/component: tickets}
+      ports: [{protocol: TCP, port: 8121}]
+    {{ end }}
+    {{ end }}
+    {{ end }}
+  {{ end }}
+{{- end }}

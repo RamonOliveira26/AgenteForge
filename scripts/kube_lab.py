@@ -63,6 +63,7 @@ def execute(
 class Lab:
     name: str
     folder: Path
+    ingress: bool = False
 
     @property
     def env(self) -> dict[str, str]:
@@ -177,7 +178,7 @@ def cluster(ingress: bool = False) -> Iterator[Lab]:
         execute("docker", "pull", K3S, timeout=1200)
         capacity()
     with TemporaryDirectory() as folder:
-        lab = Lab("af-" + secrets.token_hex(5), Path(folder))
+        lab = Lab("af-" + secrets.token_hex(5), Path(folder), ingress)
         print("Disposable cluster", lab.name, flush=True)
         with socket.socket() as local:
             local.bind(("127.0.0.1", 0))
@@ -201,7 +202,8 @@ def cluster(ingress: bool = False) -> Iterator[Lab]:
                 "--kubeconfig-switch-context=false",
                 "--k3s-arg",
                 "--disable=metrics-server@server:0",
-                *([] if ingress else ["--k3s-arg", "--disable=traefik@server:0"]),
+                "--k3s-arg",
+                "--disable=traefik@server:0",
                 "--wait",
                 "--timeout",
                 "240s",
@@ -229,6 +231,9 @@ def cluster(ingress: bool = False) -> Iterator[Lab]:
 def database(lab: Lab, ns: str = "forge") -> None:
     capacity(1024)
     lab.kubectl("create", "namespace", ns)
+    if lab.ingress and ns == "forge":
+        from ingress_lab import install_controller
+        install_controller(lab)
     admin, worker, queue = (secrets.token_hex(32) for _ in range(3))
 
     def binding(name: str, data: dict[str, str]) -> dict[str, Any]:
