@@ -10,6 +10,7 @@ from psycopg.types.json import Jsonb
 from pydantic import Field
 
 from apps.api.agents import Draft, Identifier, Name
+from apps.api.campaigns import guard_publication
 from apps.api.contracts import Contract
 from apps.api.permissions import authorize
 from packages.core.prompts import Prompt
@@ -103,6 +104,7 @@ def versions(config: Settings) -> APIRouter:
         try:
             with local_scope(config) as conn:
                 actor=authorize(conn,config,request,"publish")
+                guard_publication(conn,config)
                 source=lock(conn,agent_id)
                 if source["revision"]!=body.expected_revision:
                     raise HTTPException(409)
@@ -132,6 +134,7 @@ def versions(config: Settings) -> APIRouter:
     def activate(request: Request,agent_id: UUID,body: Target) -> Target:
         with local_scope(config) as conn:
             actor=authorize(conn,config,request,"publish")
+            guard_publication(conn,config)
             lock(conn,agent_id)
             point(conn,actor.tenant_id,agent_id,body.version_id)
             return body

@@ -12,6 +12,7 @@ from apps.api.agents import registry
 from apps.api.approvals import approvals
 from apps.api.audit import audit_routes
 from apps.api.auth import current, routes
+from apps.api.campaigns import campaign_routes
 from apps.api.compare import comparisons
 from apps.api.contracts import install_contracts
 from apps.api.dashboard import dashboard
@@ -85,6 +86,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.include_router(usage_routes(config))
         app.include_router(dashboard(config))
         app.include_router(comparisons(config))
+        app.include_router(campaign_routes(config))
         app.include_router(governance(config))
         app.include_router(inspection(config))
         app.include_router(workflows(config))

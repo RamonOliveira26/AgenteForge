@@ -7,6 +7,7 @@ from psycopg.types.json import Jsonb
 from pydantic import Field
 
 from apps.api.agents import Identifier
+from apps.api.campaigns import guard_publication
 from apps.api.contracts import Contract
 from apps.api.permissions import authorize
 from packages.core.execution import Payload, compile_plan
@@ -121,6 +122,7 @@ def workflows(config: Settings) -> APIRouter:
     def publish(request: Request, workflow_id: UUID, body: Expected) -> Revision:
         with local_scope(config) as conn:
             actor = authorize(conn, config, request, "publish")
+            guard_publication(conn,config)
             row = conn.execute(
                 """
                 SELECT id,name,revision,graph FROM workflow_drafts WHERE id=%s AND revision=%s FOR UPDATE

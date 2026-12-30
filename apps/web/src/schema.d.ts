@@ -298,6 +298,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/campaigns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Campaigns */
+        get: operations["list_campaigns_api_v1_campaigns_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campaigns/{identifier}/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Compare */
+        get: operations["compare_api_v1_campaigns__identifier__compare_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campaigns/{identifier}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export */
+        get: operations["export_api_v1_campaigns__identifier__export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campaigns/{identifier}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish */
+        post: operations["publish_api_v1_campaigns__identifier__publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/compare": {
         parameters: {
             query?: never;
@@ -1048,10 +1116,83 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /** Arm */
+        Arm: {
+            /** Abstention */
+            abstention: number | null;
+            /** Accuracy */
+            accuracy: number | null;
+            /** Cost Per Resolution */
+            cost_per_resolution: number | null;
+            /** Count */
+            count: number;
+            /** Coverage */
+            coverage: number | null;
+            /** Currency */
+            currency: string | null;
+            /** Invalid */
+            invalid: number;
+            /** Missing */
+            missing: number;
+            /** P50 S */
+            p50_s: number | null;
+            /** P95 S */
+            p95_s: number | null;
+            /** Precision */
+            precision: number | null;
+            /**
+             * Strategy
+             * @enum {string}
+             */
+            strategy: "single" | "multi";
+            /** Timeouts */
+            timeouts: number;
+            /** Tokens */
+            tokens: number | null;
+            /** Violations */
+            violations: number;
+        };
         /** Block */
         Block: {
             /** Reason */
             reason: string;
+        };
+        /** Campaign */
+        Campaign: {
+            /** Arms */
+            arms: components["schemas"]["Arm"][];
+            /** Completed */
+            completed: boolean;
+            /** Dataset */
+            dataset: string;
+            /** Digest */
+            digest: string | null;
+            /** Evidence */
+            evidence: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "local" | "simulation";
+            /** Model */
+            model: string;
+            /** Revision */
+            revision: string;
+            /**
+             * Updated
+             * Format: date-time
+             */
+            updated: string;
+            /** Version */
+            version: string;
+        };
+        /** CampaignReview */
+        CampaignReview: {
+            campaign: components["schemas"]["Campaign"];
+            /** Eligible */
+            eligible: boolean;
+            /** Published */
+            published: boolean;
         };
         /** Capability */
         Capability: {
@@ -2712,6 +2853,123 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Session"];
+                };
+            };
+        };
+    };
+    list_campaigns_api_v1_campaigns_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignReview"][];
+                };
+            };
+        };
+    };
+    compare_api_v1_campaigns__identifier__compare_get: {
+        parameters: {
+            query: {
+                baseline: string;
+            };
+            header?: never;
+            path: {
+                identifier: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_api_v1_campaigns__identifier__export_get: {
+        parameters: {
+            query: {
+                format: "md" | "json" | "csv";
+            };
+            header?: never;
+            path: {
+                identifier: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_api_v1_campaigns__identifier__publish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identifier: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

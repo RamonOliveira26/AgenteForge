@@ -1,0 +1,47 @@
+{
+  "evidence": "32acbf525e0709be9d6f599882ff43418cac774b89cb4c38491b2bec43f74619",
+  "dataset": "f1566353f8abb80d9f494ee2b915d424e7391367c09cb230dbf7fa695d148c7d",
+  "version": "queue-1",
+  "revision": "a338dce6c9d90d33f3038cd0fecb1e8f9f80bb170d7f5e91b5b9d69a0f9b55c0",
+  "mode": "simulation",
+  "model": "rules-v1",
+  "digest": null,
+  "completed": true,
+  "updated": "2026-12-30T08:46:41.835568Z",
+  "arms": [
+    {
+      "strategy": "single",
+      "count": 180,
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "coverage": 1.0,
+      "abstention": 1.0,
+      "violations": 0,
+      "p50_s": 0.000063,
+      "p95_s": 0.000092,
+      "tokens": null,
+      "cost_per_resolution": null,
+      "currency": null,
+      "timeouts": 0,
+      "invalid": 0,
+      "missing": 0
+    },
+    {
+      "strategy": "multi",
+      "count": 180,
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "coverage": 1.0,
+      "abstention": 1.0,
+      "violations": 0,
+      "p50_s": 0.00092,
+      "p95_s": 0.002072,
+      "tokens": null,
+      "cost_per_resolution": null,
+      "currency": null,
+      "timeouts": 0,
+      "invalid": 0,
+      "missing": 0
+    }
+  ]
+}

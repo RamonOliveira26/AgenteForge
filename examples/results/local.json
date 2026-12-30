@@ -1,0 +1,47 @@
+{
+  "evidence": "ce9b26b3641967088b3c5ad81eff2a6dd304f521fb8ebef2a00d87d29523cd5d",
+  "dataset": "f1566353f8abb80d9f494ee2b915d424e7391367c09cb230dbf7fa695d148c7d",
+  "version": "queue-1",
+  "revision": "a338dce6c9d90d33f3038cd0fecb1e8f9f80bb170d7f5e91b5b9d69a0f9b55c0",
+  "mode": "local",
+  "model": "llama3.2:1b-instruct-q4_K_M",
+  "digest": "22bc6b92eb0160c4629782fca05a9032c59d306ab2058b7dacc8a4644fbafa02",
+  "completed": true,
+  "updated": "2026-12-30T09:13:33.187457Z",
+  "arms": [
+    {
+      "strategy": "single",
+      "count": 180,
+      "accuracy": 0.5,
+      "precision": 0.37626262626262624,
+      "coverage": 0.49666666666666665,
+      "abstention": 0.0,
+      "violations": 0,
+      "p50_s": 2.359634,
+      "p95_s": 4.013519,
+      "tokens": 41679,
+      "cost_per_resolution": null,
+      "currency": null,
+      "timeouts": 0,
+      "invalid": 0,
+      "missing": 0
+    },
+    {
+      "strategy": "multi",
+      "count": 180,
+      "accuracy": 0.925,
+      "precision": 0.5958549222797928,
+      "coverage": 0.7666666666666667,
+      "abstention": 0.0,
+      "violations": 0,
+      "p50_s": 5.775956,
+      "p95_s": 9.42252,
+      "tokens": 71651,
+      "cost_per_resolution": null,
+      "currency": null,
+      "timeouts": 0,
+      "invalid": 0,
+      "missing": 0
+    }
+  ]
+}

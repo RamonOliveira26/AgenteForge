@@ -12,4 +12,5 @@
 !uv.lock
 !alembic.ini
 !examples/incidents/*.json
+!examples/results/*.json
 !pyproject.toml

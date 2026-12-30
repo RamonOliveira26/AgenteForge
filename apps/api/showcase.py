@@ -8,6 +8,7 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, Request
 from psycopg.types.json import Jsonb
 
+from apps.api.campaigns import guard_publication
 from apps.api.contracts import Contract
 from apps.api.permissions import authorize
 from apps.api.versions import Content, point
@@ -125,6 +126,7 @@ def showcase(config: Settings) -> APIRouter:
     def provision(request: Request) -> Installation:
         with local_scope(config) as conn:
             actor = authorize(conn, config, request, "manage")
+            guard_publication(conn,config)
             return install(conn, actor.tenant_id, actor.user_id)
 
     return router

@@ -8,7 +8,9 @@ import psycopg
 from alembic import command
 from alembic.config import Config
 from psycopg import sql
+from psycopg.types.json import Jsonb
 
+from packages.core.campaigns import Campaign
 from packages.core.runtime import Settings
 from packages.storage.baseline import seed_baseline
 from packages.storage.catalog import create, pin
@@ -45,6 +47,10 @@ def migrate() -> None:
     org, version = seed(config)
     with connect(config) as db:
         seed_baseline(db,org,version)
+        for path in sorted(Path("examples/results").glob("*.json")):
+            report=Campaign.model_validate_json(path.read_bytes())
+            db.execute("INSERT INTO campaigns(tenant_id,evidence,report) VALUES(%s,%s,%s) ON CONFLICT DO NOTHING",
+                       (org,report.evidence,Jsonb(report.model_dump(mode="json"))))
         if not db.execute("""
             SELECT 1 FROM workflow_tools WHERE tenant_id=%s AND workflow_version_id=%s AND name='ticket'
         """,(org,version)).fetchone():
