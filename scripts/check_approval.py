@@ -52,6 +52,7 @@ def verify_approvals(base: str, cookie: str, run: Callable[..., str]) -> None:
             sleep(1)
         raise TimeoutError(state)
 
+    run("up", "-d", "--wait", "tickets")
     paused = ask("review")
     until(paused, "waiting_approval")
     saved = sql("SELECT id||'|'||digest FROM approvals WHERE status='waiting'")
@@ -139,6 +140,67 @@ def verify_approvals(base: str, cookie: str, run: Callable[..., str]) -> None:
     assert choose(item, "approved") == 409
     until(changed, "succeeded")
     assert sql(f"SELECT status FROM approvals WHERE run_id='{changed}'") == "invalid"
+    positive = ask("confirm-lost")
+    until(positive, "waiting_approval")
+    run("stop", "worker")
+    target = sql("SELECT id||'|'||digest FROM approvals WHERE status='waiting'")
+    assert choose(target, "approved") == 200
+    # Simulate the caller disappearing after the simulator commits and before the local receipt.
+    program = """
+from apps.worker.tickets import request_ticket
+from packages.core.runtime import Settings
+from packages.storage.scope import local_scope
+import sys
+with local_scope(Settings()) as conn:
+    item=conn.execute("SELECT * FROM approvals WHERE id=%s",(sys.argv[1],)).fetchone()
+    request_ticket(item)
+"""
+    run("run", "--rm", "--no-deps", "-T", "worker", "python", "-c", program, target[:36])
+    assert sql(f"SELECT count(*) FROM ticket_receipts WHERE approval_id='{target[:36]}'") == "0"
+    run("restart", "tickets")
+    run("up", "-d", "--wait", "worker", "tickets")
+    until(positive, "succeeded")
+    receipt = sql(f"SELECT receipt FROM ticket_receipts WHERE approval_id='{target[:36]}'")
+    assert len(receipt) == 36
+    run(
+        "exec",
+        "-T",
+        "worker",
+        "python",
+        "-c",
+        program.replace(
+            "    request_ticket(item)",
+            """
+    from apps.worker.tickets import reconcile_ticket
+    for _ in range(2):
+        reply=request_ticket(item,"compensate")
+        assert str(reply.receipt)==sys.argv[2] and reply.state=="compensated"
+    assert reconcile_ticket(conn,item)==reply
+""",
+        ),
+        target[:36],
+        receipt,
+    )
+    run(
+        "exec",
+        "-T",
+        "tickets",
+        "python",
+        "-c",
+        """
+import sqlite3,sys
+db=sqlite3.connect("/tickets/state.db")
+assert db.execute("SELECT count(*) FROM tickets WHERE approval=? AND receipt=?",sys.argv[1:]).fetchone()==(1,)
+assert db.execute("SELECT action FROM actions WHERE receipt=? ORDER BY action",(sys.argv[2],)).fetchall()==[("compensate",),("create",)]
+""",
+        target[:36],
+        receipt,
+    )
+    assert (
+        sql(f"SELECT status FROM ticket_receipts WHERE approval_id='{target[:36]}'")
+        == "compensated"
+    )
+    print("External creation, lost receipt, restart, reconciliation and double compensation passed")
     removed = ask("revoke")
     until(removed, "waiting_approval")
     run("stop", "worker")

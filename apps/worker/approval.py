@@ -4,6 +4,7 @@ from typing import Any
 from psycopg.types.json import Jsonb
 
 from apps.worker.gate import suspend
+from apps.worker.tickets import reconcile_ticket
 from packages.core.approvals import fingerprint
 from packages.core.investigation import Report
 from packages.core.policy import allowed
@@ -92,6 +93,8 @@ def resume_action(conn: Connection, config: Settings, run: dict[str, Any]) -> Re
     decision = suspend(config, *key, run["lease"], row["digest"], result)
     if decision != result:
         raise ValueError("Invalid resume")
+    if decision == "approved":
+        reconcile_ticket(conn, row)
     return Report.model_validate(row["report"])
 
 

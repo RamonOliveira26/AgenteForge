@@ -10,6 +10,8 @@ RUN uv sync --frozen --no-dev --no-install-workspace --no-cache
 ENV PATH="/srv/.venv/bin:$PATH" PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 COPY apps/api apps/api
 COPY apps/readers apps/readers
+COPY apps/tickets apps/tickets
+RUN mkdir -p /tickets && chown 65532:65532 /tickets
 COPY apps/worker apps/worker
 COPY packages packages
 COPY alembic.ini ./

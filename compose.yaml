@@ -79,9 +79,25 @@ services:
       interval: 5s
       timeout: 6s
       retries: 20
+  tickets:
+    image: agentforge-lab:dev
+    command: [uvicorn, apps.tickets.main:create_app, --factory, --host, 0.0.0.0, --port, "8121", --no-access-log]
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [actions]
+    volumes: [tickets:/tickets]
+    tmpfs: [/tmp]
+    pids_limit: 64
+    healthcheck:
+      test: [CMD, python, -S, -c, "import socket; socket.create_connection(('127.0.0.1',8121), timeout=2).close()"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
   worker:
     <<: *service
-    networks: [lab, evidence]
+    networks: [lab, evidence, actions]
     command: [python, -m, apps.worker.main]
     healthcheck:
       test: [CMD, python, -S, -c, "import os,time,sys; age=time.time()-os.stat('/tmp/agentforge-worker-ready').st_mtime; sys.exit(0 if 0 <= age < 30 else 1)"]
@@ -91,7 +107,10 @@ services:
 volumes:
   data:
   streams:
+  tickets:
 networks:
+  actions:
+    internal: true
   lab:
     internal: true
   evidence:

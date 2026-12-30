@@ -11,8 +11,10 @@ from psycopg import sql
 
 from packages.core.runtime import Settings
 from packages.storage.baseline import seed_baseline
+from packages.storage.catalog import create, pin
 from packages.storage.checkpoints import setup_checkpoints
 from packages.storage.lab import connect, seed
+from packages.tools.catalog import Registration
 
 
 def migrate() -> None:
@@ -43,6 +45,11 @@ def migrate() -> None:
     org, version = seed(config)
     with connect(config) as db:
         seed_baseline(db,org,version)
+        if not db.execute("""
+            SELECT 1 FROM workflow_tools WHERE tenant_id=%s AND workflow_version_id=%s AND name='ticket'
+        """,(org,version)).fetchone():
+            create(db,org,Registration(name="ticket",purpose="Request a simulated ticket after approval",timeout_ms=4500))
+            pin(db,org,version,{"ticket"})
     print(f"Aurora {org} workflow {version}")
 
 
