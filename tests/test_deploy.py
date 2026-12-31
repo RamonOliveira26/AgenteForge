@@ -50,8 +50,14 @@ def test_backup_waits_for_postgres_tcp_startup(monkeypatch: pytest.MonkeyPatch) 
 
     lab = Mock(spec=kube_lab.Lab)
     lab.ingress = False
+    lab.kubectl.side_effect = [
+        "created", "ready", "available", "10.42.0.2", "10.42.0.2 db", "10.42.0.3", "10.42.0.3 queue"
+    ]
     monkeypatch.setattr(kube_lab, "capacity", lambda _: None)
     kube_lab.database(lab, "stage")
+    assert [call.args[0] for call in lab.kubectl.call_args_list] == [
+        "create", "wait", "wait", "get", "exec", "get", "exec"
+    ]
     (db,) = (
         item
         for call in lab.apply.call_args_list

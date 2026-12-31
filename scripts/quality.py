@@ -21,7 +21,10 @@ SUITES = {1: ["scripts/check_lab.py", "scripts/check_storage.py", "scripts/check
              "scripts/check_monitor.py","scripts/check_agentops.py"],
           8:["scripts/check_risk.py","scripts/check_retention.py","scripts/check_migrations.py",
              "scripts/check_recovery.py","scripts/check_chaos.py","scripts/check_rotation.py",
-             "scripts/check_gate.py"]}
+             "scripts/check_gate.py"],
+          9:["scripts/check_images.py","scripts/check_chart.py","scripts/check_edge.py","scripts/check_targets.py",
+             "scripts/check_ci.py","scripts/check_artifacts.py","scripts/check_staging.py","scripts/check_promotion.py",
+             "scripts/check_rollback.py","scripts/check_release.py"]}
 
 
 def run(*args: str, cwd: Path = Path(".")) -> None:
@@ -100,7 +103,7 @@ def main() -> None:
             started = datetime.now(UTC).isoformat()
             check()
             for path in suites:
-                if path=="scripts/check_recovery.py":
+                if path=="scripts/check_recovery.py" or path in SUITES[9]:
                     run("uv","run","--no-sync","python",path)
                 else:
                     run(sys.executable, path)

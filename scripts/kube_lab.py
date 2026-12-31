@@ -349,3 +349,34 @@ def database(lab: Lab, ns: str = "forge") -> None:
             ns=ns,
         )
     lab.kubectl("wait", "--for=condition=Ready", "pod/db", "pod/queue", "--timeout=150s", ns=ns)
+    wait_for_storage_dns(lab, ns)
+
+
+def wait_for_storage_dns(lab: Lab, ns: str) -> None:
+    """A new K3s node can accept pods before its service resolver is ready."""
+    lab.kubectl(
+        "wait",
+        "--for=condition=Available",
+        "deployment/coredns",
+        "--timeout=240s",
+        ns="kube-system",
+    )
+    for service in ("db", "queue"):
+        address = lab.kubectl("get", "service", service, "-o", "jsonpath={.spec.clusterIP}", ns=ns)
+        resolved = lab.kubectl(
+            "exec",
+            "db",
+            "--",
+            "sh",
+            "-ec",
+            'i=0; until getent hosts "$1"; do i=$((i+1)); [ "$i" -lt 10 ] || exit 1; sleep 2; done',
+            "dns-check",
+            # The database pod's own short name resolves to its pod IP via /etc/hosts.
+            f"{service}.{ns}.svc.cluster.local",
+            ns=ns,
+        )
+        if not address or {line.split()[0] for line in resolved.splitlines() if line.strip()} != {
+            address
+        }:
+            raise RuntimeError("Unexpected storage destination for " + service)
+    print("Storage DNS verified in", ns, flush=True)

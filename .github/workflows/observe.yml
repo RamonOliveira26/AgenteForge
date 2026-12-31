@@ -1,0 +1,36 @@
+name: Production observation
+"on":
+  workflow_dispatch:
+    inputs:
+      manifest:
+        required: true
+        description: Authorized production SHA-256
+        type: string
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: agentforge-observer
+  cancel-in-progress: false
+jobs:
+  observe:
+    if: github.ref_protected && github.ref == 'refs/heads/main'
+    environment: production
+    runs-on: [self-hosted, agentforge-observer, production]
+    timeout-minutes: 1620
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: uv sync --locked --no-install-workspace
+      - name: Record protected observations
+        env:
+          INPUT_DIGEST: ${{ inputs.manifest }}
+          AF_TRUSTED_REVISION: ${{ github.sha }}
+          AF_ENVIRONMENT: production
+          AF_MONITOR_JOB_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -eu
+          test "$INPUT_DIGEST" = "$AF_APPROVED_MANIFEST"
+          uv run --no-sync python scripts/watch_release.py
