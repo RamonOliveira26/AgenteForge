@@ -1,5 +1,6 @@
 """Temporary loopback registry. Its ephemeral mTLS credentials never enter the release."""
 
+import os
 import ssl
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -65,6 +66,17 @@ def issue(root: Path) -> ssl.SSLContext:
     return trust
 
 
+def storage_options(root: Path, owner: tuple[int, int] | None) -> list[str]:
+    if owner is None:
+        return ["-v", "/var/lib/registry"]
+    # A Linux runner creates its TLS key with mode 0600. With all capabilities
+    # dropped even container root cannot read a different user's private key.
+    uid, gid = owner
+    storage = root / "blobs"
+    storage.mkdir(mode=0o700)
+    return ["--user", f"{uid}:{gid}", "-v", storage.as_posix() + ":/var/lib/registry"]
+
+
 @contextmanager
 def local_registry() -> Iterator[Registry]:
     capacity(1400)
@@ -100,8 +112,9 @@ http:
             "--security-opt=no-new-privileges",
             "--tmpfs",
             "/tmp",
-            "-v",
-            "/var/lib/registry",
+            *storage_options(
+                root, (root.stat().st_uid, root.stat().st_gid) if os.name == "posix" else None
+            ),
             "--entrypoint",
             "/bin/registry",
             "-p",

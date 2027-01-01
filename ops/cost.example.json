@@ -1,0 +1,55 @@
+{
+  "currency": "BRL",
+  "items": {
+    "compute": {
+      "unit": "instance_hour",
+      "quantity": "1460",
+      "rate": null
+    },
+    "postgres": {
+      "unit": "instance_hour",
+      "quantity": "730",
+      "rate": null
+    },
+    "redis": {
+      "unit": "instance_hour",
+      "quantity": "730",
+      "rate": null
+    },
+    "storage": {
+      "unit": "GiB_month",
+      "quantity": "100",
+      "rate": null
+    },
+    "backups": {
+      "unit": "GiB_month",
+      "quantity": "50",
+      "rate": null
+    },
+    "egress": {
+      "unit": "GiB",
+      "quantity": "20",
+      "rate": null
+    },
+    "monitoring": {
+      "unit": "month",
+      "quantity": "1",
+      "rate": null
+    },
+    "input": {
+      "unit": "million_tokens",
+      "quantity": "0",
+      "rate": null
+    },
+    "output": {
+      "unit": "million_tokens",
+      "quantity": "0",
+      "rate": null
+    },
+    "energy": {
+      "unit": "kWh",
+      "quantity": "0",
+      "rate": null
+    }
+  }
+}
