@@ -39,6 +39,12 @@ def limit(config: Settings, actor: Actor, write: bool) -> None:
 
 def install_http(app: FastAPI, config: Settings) -> None:
     key = secrets.token_bytes(32)
+    if config.external:
+        if not config.session_secret or not config.identity or not ORIGIN.startswith("https://"):
+            raise ValueError("Missing external identity or session binding")
+        key=bytes.fromhex(config.session_secret.get_secret_value())
+        if len(key)!=32:
+            raise ValueError("Expected a 32-byte session secret")
 
     def proof(request: Request) -> str:
         cookie = request.cookies.get("af_session","")
@@ -60,7 +66,7 @@ def install_http(app: FastAPI, config: Settings) -> None:
                 return problem(request,411)
             if int(size)>MAX_BODY:
                 return problem(request,413)
-            if config.lab_oidc:
+            if config.identity:
                 supplied = request.headers.get("x-csrf-token","")
                 if origin!=ORIGIN or not hmac.compare_digest(proof(request).encode(), supplied.encode()):
                     return problem(request,403)

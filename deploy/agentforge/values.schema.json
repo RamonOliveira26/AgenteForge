@@ -76,11 +76,26 @@
         "migration": {
           "type": "string",
           "pattern": "^[a-z0-9][a-z0-9-]{0,40}$"
+        },
+        "oidc": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,40}$"
+        },
+        "session": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,40}$"
+        },
+        "model": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,40}$"
         }
       },
       "required": [
         "runtime",
-        "migration"
+        "migration",
+        "oidc",
+        "session",
+        "model"
       ]
     },
     "fixtures": {
@@ -129,6 +144,10 @@
           "type": "boolean"
         }
       }
+    },
+    "issuer": {
+      "type": "string",
+      "pattern": "^(|https://[a-z0-9.-]+/realms/[a-zA-Z0-9_-]+)$"
     }
   },
   "required": [

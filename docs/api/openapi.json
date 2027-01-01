@@ -2908,10 +2908,28 @@
             "title": "Permissions",
             "type": "array"
           },
+          "profile": {
+            "enum": [
+              "lab",
+              "test",
+              "staging",
+              "production"
+            ],
+            "title": "Profile",
+            "type": "string"
+          },
+          "team_enabled": {
+            "title": "Team Enabled",
+            "type": "boolean"
+          },
           "tenant_id": {
             "format": "uuid",
             "title": "Tenant Id",
             "type": "string"
+          },
+          "ticket_enabled": {
+            "title": "Ticket Enabled",
+            "type": "boolean"
           },
           "user_id": {
             "format": "uuid",
@@ -2922,7 +2940,10 @@
         "required": [
           "tenant_id",
           "user_id",
-          "permissions"
+          "permissions",
+          "profile",
+          "team_enabled",
+          "ticket_enabled"
         ],
         "title": "Workspace",
         "type": "object"

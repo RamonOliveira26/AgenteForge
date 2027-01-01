@@ -225,7 +225,9 @@ def evaluate(
         and d.url != other.url
         and (not other.oidc_issuer or d.oidc_issuer != other.oidc_issuer),
         "https": https(d.url),
-        "oidc": https(d.oidc_issuer, True),
+        "oidc": https(d.oidc_issuer, True) and bool(
+            re.fullmatch(r"/realms/[a-zA-Z0-9_-]+",urlsplit(d.oidc_issuer).path)
+        ),
         "registry": bool(
             re.fullmatch(r"[a-z0-9.-]+\.[a-z]+/[a-z0-9_-]+(?:/[a-z0-9_-]+)*", cfg.registry)
         ),

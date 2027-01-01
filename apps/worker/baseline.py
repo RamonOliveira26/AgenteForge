@@ -56,7 +56,7 @@ def investigate(
         model,
         frozenset({tenant}),
         frozenset({task}),
-        frozenset({"lab"}),
+        frozenset({config.profile}),
         frozenset({"json"}),
         0,
         1,
@@ -72,7 +72,7 @@ def investigate(
         limit=content.draft.max_tokens,
         temperature=content.settings.temperature,
     )
-    policy = Policy(tenant, task, "lab", Decimal(0), config.profile)
+    policy = Policy(tenant, task, config.profile, Decimal(0), config.profile)
 
     def hold(candidate: Candidate, attempt: UUID) -> None:
         with connect(config) as ledger:

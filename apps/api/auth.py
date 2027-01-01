@@ -1,4 +1,4 @@
-"""Local authorization-code flow. Only opaque handles cross the browser boundary."""
+"""Authorization-code flow for a configured issuer. Only opaque handles cross the browser boundary."""
 import base64
 import hashlib
 import os
@@ -45,16 +45,24 @@ def cookie(response: Response, name: str, value: str, age: int) -> None:
     response.set_cookie(name, value, max_age=age, path="/api/v1", httponly=True, samesite="lax", secure=ORIGIN.startswith("https://"))
 
 
-def verify_id(token: str, keys: dict[str, Any], nonce: str) -> str:
+def verify_id(token: str, keys: dict[str, Any], nonce: str, issuer: str = ISSUER) -> str:
     kid = jwt.get_unverified_header(token)["kid"]
     key = next(k for k in keys["keys"] if k["kid"] == kid and k.get("use") == "sig"
                and k["kty"] == "RSA" and k["alg"] == "RS256")
     claims = jwt.decode(token, jwt.PyJWK.from_dict(key).key, algorithms=["RS256"],
-                        audience=CLIENT, issuer=ISSUER,
+                        audience=CLIENT, issuer=issuer,
                         options={"require": ["sub", "exp", "iat", "aud", "iss", "nonce"]})
     if not secrets.compare_digest(nonce, claims["nonce"]) or claims.get("azp", CLIENT) != CLIENT:
         raise ValueError("Invalid token binding")
     return str(claims["sub"])
+
+
+def issuer(config: Settings) -> str:
+    if config.external:
+        if (not config.oidc_issuer or not ORIGIN.startswith("https://") or config.oidc_issuer!=os.getenv("AF_APPROVED_ISSUER")):
+            raise ValueError("Public HTTPS and configured issuer required")
+        return config.oidc_issuer
+    return ISSUER
 
 
 def current(config: Settings, request: Request) -> Session:
@@ -64,12 +72,14 @@ def current(config: Settings, request: Request) -> Session:
     with connect(config) as conn:
         row = conn.execute("""
             SELECT subject FROM web_sessions WHERE id=%s AND expires_at>now() AND issuer=%s
-        """, (digest(handle), ISSUER)).fetchone()
+        """, (digest(handle), issuer(config))).fetchone()
         return Session(authenticated=True, subject=row["subject"]) if row else Session(authenticated=False)
 
 
 def routes(config: Settings) -> APIRouter:
     router = APIRouter(prefix="/api/v1/auth")
+    authority=issuer(config)
+    exchange=authority+"/protocol/openid-connect" if config.external else INTERNAL
 
     @router.get("/login")
     def login(return_to: Literal["/"] = "/") -> RedirectResponse:
@@ -84,7 +94,7 @@ def routes(config: Settings) -> APIRouter:
                                 "redirect_uri": CALLBACK, "state": state, "nonce": nonce,
                                 "code_challenge": challenge.decode().rstrip("="),
                                 "code_challenge_method": "S256"})
-        response = RedirectResponse(ISSUER + "/protocol/openid-connect/auth?" + params, 303)
+        response = RedirectResponse(authority + "/protocol/openid-connect/auth?" + params, 303)
         cookie(response, "af_flow", state, 300)
         return response
 
@@ -100,12 +110,12 @@ def routes(config: Settings) -> APIRouter:
             raise HTTPException(400)
         try:
             with httpx.Client(timeout=8, trust_env=False) as client:
-                tokens = client.post(INTERNAL + "/token", data={
+                tokens = client.post(exchange + "/token", data={
                     "grant_type": "authorization_code", "code": code, "client_id": CLIENT,
                     "redirect_uri": CALLBACK, "code_verifier": flow["verifier"],
                 }).raise_for_status().json()
-                keys = client.get(INTERNAL + "/certs").raise_for_status().json()
-                subject = verify_id(tokens["id_token"], keys, flow["nonce"])
+                keys = client.get(exchange + "/certs").raise_for_status().json()
+                subject = verify_id(tokens["id_token"], keys, flow["nonce"],authority)
         except (jwt.PyJWTError, ValueError, TypeError, KeyError, StopIteration, httpx.HTTPError) as exc:
             raise HTTPException(401) from exc
         handle = secrets.token_urlsafe(48)
@@ -113,7 +123,7 @@ def routes(config: Settings) -> APIRouter:
             conn.execute("DELETE FROM web_sessions WHERE expires_at<=now() OR id=%s",
                          (digest(request.cookies.get("af_session", "")),))
             conn.execute("INSERT INTO web_sessions (id,issuer,subject) VALUES (%s,%s,%s)",
-                         (digest(handle), ISSUER, subject))
+                         (digest(handle), authority, subject))
         response = RedirectResponse(ORIGIN + "/", 303)
         response.delete_cookie("af_flow", path="/api/v1")
         response.headers["Cache-Control"] = "no-store"

@@ -30,7 +30,10 @@ export function Workspace({locale,logout,version,language}:{locale:Locale;logout
   const [error,setError]=useState(false)
   const [changing,setChanging]=useState(false)
   const [route,setRoute]=useState(location.pathname.slice(1)||'overview')
-  const visible=tabs.filter(([id])=>id!=='admin'||access?.permissions.includes('manage')||access?.permissions.includes('audit'))
+  const visible=tabs.filter(([id])=>{
+    if(id==='approvals') return access?.ticket_enabled
+    return id!=='admin'||access?.permissions.includes('manage')||access?.permissions.includes('audit')
+  })
   const selected=visible.find(item=>item[0]===route)
   const title=selected?.[pt?1:2]??(pt?'Acesso indisponível':'Unavailable')
   useEffect(()=>{document.title=title+' · AgentForge'},[title])
@@ -103,7 +106,7 @@ export function Workspace({locale,logout,version,language}:{locale:Locale;logout
       <header>
         <select aria-label={pt?'Organização':'Organization'} value={access?.tenant_id??''} disabled={!access||changing}
           onChange={e=>void choose(e.target.value)}>{orgs.map(o=><option value={o.id} key={o.id}>{o.name}</option>)}</select>
-        <span className="profile">{pt?'Laboratório':'Local lab'} · {version||'…'}</span>
+        <span className="profile">{access?.profile==='lab'?(pt?'Laboratório':'Local lab'):access?.profile} · {version||'…'}</span>
         {language}
         <button type="button" onClick={logout}>{pt?'Sair':'Sign out'}</button>
       </header>

@@ -7,12 +7,12 @@ import './workspace.css'
 
 const labels = {
   'pt-BR': {
-    title: 'Estado do sistema', env: 'Laboratório local', api: 'API de operações',
+    title: 'Estado do sistema', env: 'Console de operações', api: 'API de operações',
     ok: 'Conectada', wait: 'Conectando…', error: 'Não foi possível acessar a API.',
     retry: 'Tentar novamente', refresh: 'Verificar agora', version: 'Versão', locale: 'Idioma',
   },
   en: {
-    title: 'System status', env: 'Local lab', api: 'Operations API',
+    title: 'System status', env: 'Operations console', api: 'Operations API',
     ok: 'Connected', wait: 'Connecting…', error: 'Could not reach the API.',
     retry: 'Try again', refresh: 'Check now', version: 'Version', locale: 'Language',
   }

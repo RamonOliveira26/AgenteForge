@@ -11,6 +11,10 @@ replicas:
 bindings:
   runtime: af-runtime
   migration: af-migration
+  oidc: af-oidc
+  session: af-session
+  model: af-model
+issuer: ''
 fixtures: af-fixtures
 installMigration: true
 labAuth: false

@@ -58,6 +58,8 @@ def workflows(config: Settings) -> APIRouter:
 
     @router.post("/simulate")
     def simulate(request:Request,body:DraftGraph) -> Simulation:
+        if config.external and body.graph.request_ticket:
+            raise HTTPException(409)
         with local_scope(config) as conn:
             authorize(conn,config,request,"edit")
             for node in body.graph.nodes:
@@ -85,6 +87,8 @@ def workflows(config: Settings) -> APIRouter:
 
     @router.post("", status_code=201)
     def create(request: Request, body: DraftGraph) -> Workflow:
+        if config.external and body.graph.request_ticket:
+            raise HTTPException(409)
         if body.name.lower() == "lab":
             raise HTTPException(409)
         try:
@@ -105,6 +109,8 @@ def workflows(config: Settings) -> APIRouter:
 
     @router.put("/{workflow_id}")
     def update(request: Request, workflow_id: UUID, body: EditGraph) -> Workflow:
+        if config.external and body.graph.request_ticket:
+            raise HTTPException(409)
         with local_scope(config) as conn:
             authorize(conn, config, request, "edit")
             row = conn.execute(
@@ -168,6 +174,8 @@ def workflows(config: Settings) -> APIRouter:
                 raise HTTPException(409)
             try:
                 required:set[str]={tool for node in draft.graph.nodes for tool in node.tools}
+                if config.external and draft.graph.request_ticket:
+                    raise HTTPException(409)
                 if draft.graph.request_ticket:
                     required.add("ticket")
                 pin(conn,actor.tenant_id,saved["id"],required)
@@ -185,8 +193,8 @@ def workflows(config: Settings) -> APIRouter:
                     INSERT INTO baseline_versions(tenant_id,workflow_id,version_id)
                     SELECT b.tenant_id,%s,b.version_id FROM baseline_versions b JOIN workflow_versions w
                     ON b.tenant_id=w.tenant_id AND b.workflow_id=w.id
-                    WHERE w.tenant_id=%s AND w.name='triage-v1' AND w.revision=1
-                """,(saved["id"],actor.tenant_id))
+                    WHERE w.tenant_id=%s AND w.name=%s AND w.revision=1
+                """,(saved["id"],actor.tenant_id,"investigation" if config.external else "triage-v1"))
             return Revision(**saved)
 
     @router.get("/{workflow_id}/versions/{version_id}")

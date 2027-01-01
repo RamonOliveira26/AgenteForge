@@ -79,9 +79,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         finally:
             request_time(request.method,request.url.path,status,monotonic()-before)
 
-    if config.profile == "lab" and config.local_demo and config.lab_oidc:
+    if config.operational and config.identity:
         app.include_router(routes(config))
-        app.include_router(members(config, LabDelivery()))
+        app.include_router(members(config, None if config.external else LabDelivery()))
         app.include_router(prompts(config))
         app.include_router(versions(config))
         app.include_router(usage_routes(config))
@@ -91,10 +91,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.include_router(governance(config))
         app.include_router(inspection(config))
         app.include_router(workflows(config))
-        app.include_router(showcase(config))
+        if not config.external:
+            app.include_router(showcase(config))
         app.include_router(tools(config))
         app.include_router(audit_routes(config))
-        app.include_router(approvals(config))
+        if not config.external:
+            app.include_router(approvals(config))
         app.include_router(registry(config))
 
         def signed_in(request: Request) -> None:

@@ -6,6 +6,7 @@
     {{- if not (regexMatch "^[a-z0-9.-]+(:[0-9]+)?/[a-z0-9._/-]+@sha256:[a-f0-9]{64}$" $ref) }}{{ fail "external images require repository and digest" }}{{ end -}}
   {{- end -}}
 {{- end -}}
+{{- if and (not $lab) (not $v.issuer) }}{{ fail "external profile requires approved issuer" }}{{ end }}
 {{- if eq $v.bindings.runtime $v.bindings.migration }}{{ fail "use distinct database identities" }}{{ end }}
 {{- $release := .Release.Name -}}
 {{- $revision := .Release.Revision -}}
@@ -133,27 +134,37 @@ spec:
                 secretKeyRef:
                   name: {{ ternary $v.bindings.migration $v.bindings.runtime $job }}
                   key: database-url
-            {{ if $job }}
+            {{ if and $job $lab }}
             - name: AF_RUNTIME_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: {{ $v.bindings.migration }}
                   key: runtime-password
-            {{ else }}
+            {{ else if not $job }}
             - name: AF_REDIS_URL
               valueFrom:
                 secretKeyRef:
                   name: {{ $v.bindings.runtime }}
                   key: redis-url
             {{ end }}
-            {{ if not $lab }}
+            {{ if and (not $lab) (not $job) }}
+            {{ if eq $role "api" }}
+            - name: AF_OIDC_ISSUER
+              valueFrom:
+                secretKeyRef: {name: {{ $v.bindings.oidc }}, key: issuer}
+            - name: AF_APPROVED_ISSUER
+              value: {{ $v.issuer | quote }}
+            - name: AF_SESSION_SECRET
+              valueFrom:
+                secretKeyRef: {name: {{ $v.bindings.session }}, key: key}
+            {{ end }}
             - name: AF_INFERENCE
               value: ollama
             {{ range $setting := list "AF_LOCAL_MODEL" "AF_LOCAL_DIGEST" "AF_OLLAMA_ENDPOINT" }}
             - name: {{ $setting }}
               valueFrom:
                 secretKeyRef:
-                  name: {{ $v.bindings.runtime }}
+                  name: {{ $v.bindings.model }}
                   key: {{ $setting }}
             {{ end }}
             {{ end }}

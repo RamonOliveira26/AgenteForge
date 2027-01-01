@@ -94,7 +94,7 @@ def governance(config: Settings) -> APIRouter:
                 configured={
                     "database": bool(config.database_url),
                     "queue": bool(config.redis_url),
-                    "oidc": config.lab_oidc,
+                    "oidc": config.identity,
                 },
             )
 

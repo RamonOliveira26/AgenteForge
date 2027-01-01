@@ -43,7 +43,7 @@ def audit_routes(config: Settings) -> APIRouter:
     router = APIRouter(prefix="/api/v1/audit")
 
     def read(request: Request, cursor: str | None, limit: int) -> Log:
-        if not config.lab_oidc:
+        if not config.identity:
             raise HTTPException(403)
         page = Page(cursor=cursor,limit=limit)
         with local_scope(config) as conn:

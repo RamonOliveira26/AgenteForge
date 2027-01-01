@@ -21,7 +21,7 @@ def bind(conn: psycopg.Connection[dict[str, Any]], tenant_id: UUID) -> None:
 @contextmanager
 def local_scope(config: Settings) -> Iterator[psycopg.Connection[dict[str, Any]]]:
     with connect(config) as conn:
-        row = conn.execute("SELECT public.lab_tenant() AS tenant").fetchone()
+        row = None if config.external else conn.execute("SELECT public.lab_tenant() AS tenant").fetchone()
         selected=worker_tenant.get()
         if selected:
             bind(conn,selected)

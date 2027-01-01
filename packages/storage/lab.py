@@ -12,13 +12,15 @@ from packages.core.runtime import Settings
 
 
 def connect(config: Settings) -> psycopg.Connection[dict[str, Any]]:
-    if config.profile != "lab" or not config.local_demo or config.database_url is None:
-        raise PermissionError("Local demo disabled")
+    if not config.operational or config.database_url is None:
+        raise PermissionError("Missing database or inactive profile")
     return psycopg.connect(config.database_url.get_secret_value(), row_factory=dict_row,
                            connect_timeout=3, options="-c statement_timeout=5000")
 
 
 def seed(config: Settings) -> tuple[UUID, UUID]:
+    if config.profile != "lab" or not config.local_demo:
+        raise PermissionError("Synthetic fixtures require lab")
     source = Path("examples/incidents/lab.json")
     with connect(config) as conn:
         conn.execute("INSERT INTO organizations (name) VALUES ('Aurora') ON CONFLICT DO NOTHING")

@@ -3,7 +3,8 @@ from typing import Any
 import psycopg
 from fastapi import HTTPException, Request
 
-from apps.api.auth import ISSUER, digest
+from apps.api.auth import digest
+from apps.api.auth import issuer as authority
 from apps.api.guard import limit
 from packages.core.policy import Actor, allowed
 from packages.core.runtime import Settings
@@ -13,8 +14,8 @@ from packages.storage.scope import bind
 def authorize(conn: psycopg.Connection[dict[str, Any]], config: Settings, request: Request,
               action: str) -> Actor:
     conn.execute("SELECT set_config('agentforge.correlation_id',%s,true)", (request.state.correlation,))
-    issuer = ISSUER if config.lab_oidc else "urn:agentforge:lab"
-    if config.lab_oidc:
+    issuer = authority(config)
+    if config.identity:
         row = conn.execute("""
             SELECT subject FROM web_sessions WHERE issuer=%s AND id=%s AND expires_at>now()
         """, (issuer, digest(request.cookies.get("af_session", "")))).fetchone()

@@ -20,6 +20,10 @@ from packages.tools.catalog import Registration
 
 
 def migrate() -> None:
+    if os.getenv("AF_PROFILE") in {"staging","production"}:
+        from packages.storage.external import verify_schema
+        verify_schema(os.environ["AF_DATABASE_URL"])
+        return
     config = Settings()
     password = os.environ["AF_RUNTIME_PASSWORD"]
     if config.profile != "lab" or not config.database_url or not config.local_demo:

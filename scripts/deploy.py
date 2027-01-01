@@ -64,7 +64,8 @@ def settings(
         "profile": target,
         "labAuth": False,
         "replicas": {"worker": workers},
-        "bindings": {"runtime": d.secret_refs["runtime"], "migration": d.secret_refs["migration"]},
+        "bindings": {name:d.secret_refs[name] for name in ("runtime","migration","oidc","session","model")},
+          "issuer":d.oidc_issuer,
         "edge": {
             "enabled": True,
             "host": urlsplit(d.url).hostname,

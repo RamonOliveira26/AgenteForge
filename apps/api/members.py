@@ -8,7 +8,7 @@ from fastapi import APIRouter, Header, HTTPException, Request, Response
 from psycopg import IntegrityError
 from pydantic import Field
 
-from apps.api.auth import ISSUER, ORIGIN, digest
+from apps.api.auth import ORIGIN, digest, issuer
 from apps.api.contracts import Contract
 from apps.api.mutations import claim
 from apps.api.permissions import authorize
@@ -24,6 +24,9 @@ class Workspace(Contract):
     tenant_id: UUID
     user_id: UUID
     permissions: list[str]
+    profile: Literal["lab", "test", "staging", "production"]
+    team_enabled: bool
+    ticket_enabled: bool
 
 
 class Invitation(Contract):
@@ -59,17 +62,19 @@ def handle(request: Request) -> str:
     return digest(session)
 
 
-def members(config: Settings, delivery: Delivery) -> APIRouter:
+def members(config: Settings, delivery: Delivery|None) -> APIRouter:
     router = APIRouter(prefix="/api/v1")
-    if not config.lab_oidc or config.profile != "lab":
-        raise ValueError("Local identity required")
+    if not config.identity or (config.external and delivery is not None):
+        raise ValueError("Invalid membership delivery profile")
 
     @router.get("/workspace")
     def workspace(request: Request) -> Workspace:
         with local_scope(config) as conn:
             actor = authorize(conn,config,request,"read")
             permissions = sorted({p for role in actor.roles for p in GRANTS.get(role, frozenset())})
-            return Workspace(tenant_id=actor.tenant_id,user_id=actor.user_id,permissions=permissions)
+            return Workspace(tenant_id=actor.tenant_id,user_id=actor.user_id,permissions=permissions,
+                             profile=config.profile, team_enabled=config.inference=="simulation",
+                             ticket_enabled=not config.external)
 
     @router.get("/organizations")
     def organizations(request: Request) -> list[dict[str, str]]:
@@ -92,6 +97,8 @@ def members(config: Settings, delivery: Delivery) -> APIRouter:
     @router.post("/invitations", status_code=201)
     def invite(request: Request, body: Invitation, response: Response,
                idempotency_key: str = Header(min_length=1,max_length=128)) -> dict[str, str]:
+        if delivery is None or config.external:
+            raise HTTPException(403)
         handle(request)
         response.headers["Cache-Control"] = "no-store"
         with local_scope(config) as conn:
@@ -119,6 +126,8 @@ def members(config: Settings, delivery: Delivery) -> APIRouter:
 
     @router.post("/invitations/redeem")
     def redeem(request: Request, body: Redemption) -> dict[str, UUID]:
+        if config.external:
+            raise HTTPException(403)
         try:
             with connect(config) as conn:
                 conn.execute("SELECT set_config('agentforge.correlation_id',%s,true)",
@@ -158,7 +167,7 @@ def members(config: Settings, delivery: Delivery) -> APIRouter:
                 conn.execute("""
                     DELETE FROM web_sessions WHERE issuer=%s AND subject IN
                     (SELECT subject FROM users WHERE id=%s AND issuer=%s)
-                """, (ISSUER,user_id,ISSUER))
+                """, (issuer(config),user_id,issuer(config)))
                 conn.execute("""
                     INSERT INTO member_changes(tenant_id,actor,target,action) VALUES (%s,%s,%s,%s)
                 """, (actor.tenant_id,actor.user_id,user_id,"roles" if body.active else "disabled"))

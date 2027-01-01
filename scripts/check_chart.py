@@ -14,7 +14,7 @@ def render() -> None:
     for profile in ("local", "staging", "production"):
         args = ["helm", "template", "forge", CHART, "-f", CHART + "/values-" + profile + ".yaml"]
         if profile != "local":
-            args.extend(["--set","edge.enabled=true,edge.host=forge.example.org"])
+            args.extend(["--set","edge.enabled=true,edge.host=forge.example.org,issuer=https://login.example.org/realms/approved"])
             invalid = subprocess.run(args, capture_output=True, check=False)
             assert invalid.returncode and b"require repository and digest" in invalid.stderr
             for role in ("api", "worker", "migrate", "web"):
@@ -25,6 +25,13 @@ def render() -> None:
                     ]
                 )
         rendered = execute(*args)
+        if profile != "local":
+            assert rendered.count("name: AF_APPROVED_ISSUER")==1
+            assert rendered.count("name: AF_LOCAL_DIGEST")==2
+            assert rendered.count("name: AF_SESSION_SECRET")==1
+            assert "AF_RUNTIME_PASSWORD" not in rendered
+            missing=subprocess.run(args+["--set-string","issuer="],capture_output=True,check=False)
+            assert missing.returncode and b"approved issuer" in missing.stderr
         assert "kind: Secret\n" not in rendered and "postgresql://" not in rendered
         assert rendered.count("kind: Job\n") == 1 and rendered.count("kind: Deployment\n") == 3
         assert (

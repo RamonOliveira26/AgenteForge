@@ -52,8 +52,8 @@ def lab_routes(config: Settings) -> APIRouter:
             row = conn.execute("""
                 SELECT w.id, w.tenant_id FROM workflow_versions w
                 JOIN organizations o ON o.id=w.tenant_id
-                WHERE w.name='lab' AND w.revision=1
-            """).fetchone()
+                WHERE w.name=%s AND w.revision=1
+            """,("investigation" if config.external else "lab",)).fetchone()
             if row is None:
                 raise HTTPException(404)
             cases = conn.execute("""
@@ -81,6 +81,8 @@ def lab_routes(config: Settings) -> APIRouter:
               idempotency_key: Annotated[str, Header(min_length=1, max_length=128)]) -> Run:
         with local_scope(config) as conn:
             actor = authorize(conn, config, request, "execute")
+            if config.external and (body.request_ticket or body.strategy!="single"):
+                raise HTTPException(409)
             # Preserve canonical hashes of investigations admitted before approvals.
             intent = body if body.request_ticket else DiagnosisRequest(**body.model_dump(exclude={"request_ticket"}))
             reservation = claim(conn, actor, "run", idempotency_key, intent)
@@ -186,10 +188,12 @@ def lab_routes(config: Settings) -> APIRouter:
                 result = Run.model_validate(reservation.cached)
             else:
                 parent = conn.execute("""
-                    SELECT state FROM runs WHERE tenant_id=%s AND id=%s FOR SHARE
+                    SELECT state, strategy, request_ticket FROM runs WHERE tenant_id=%s AND id=%s FOR SHARE
                 """, (actor.tenant_id, run_id)).fetchone()
                 if not parent:
                     raise HTTPException(404)
+                if config.external and (parent["strategy"] != "single" or parent["request_ticket"]):
+                    raise HTTPException(409)
                 if parent["state"] not in {"failed", "succeeded", "cancelled", "expired"}:
                     raise HTTPException(409)
                 budget_check(conn,actor.tenant_id)

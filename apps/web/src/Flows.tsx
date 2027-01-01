@@ -164,8 +164,8 @@ export function Flows({locale,access}:ViewProps){
             </select></label>
             <button className="secondary" onClick={link}>{pt?'Conectar':'Connect'}</button>
           </>}
-          <label className="choice"><input type="checkbox" checked={graph.request_ticket} onChange={e=>change({...graph,request_ticket:e.target.checked})}/>
-            {pt?'Solicitar aprovação para o ticket':'Request approval for the ticket'}</label>
+          {access.ticket_enabled&&<label className="choice"><input type="checkbox" checked={graph.request_ticket} onChange={e=>change({...graph,request_ticket:e.target.checked})}/>
+            {pt?'Solicitar aprovação para o ticket':'Request approval for the ticket'}</label>}
         </>}
       </fieldset>
       {error&&<p role="alert">{error}</p>}

@@ -111,12 +111,17 @@ spec:
     - to:
         - podSelector:
             matchLabels: {app.kubernetes.io/component: identity}
-      ports: [{protocol: TCP, port: 8080}]
-    {{ else }}
+      ports: [{protocol: TCP, port: {{ ternary 8080 443 (eq $.Values.profile "lab") }}}]
+    {{ else if eq $.Values.profile "lab" }}
     - to:
         - podSelector:
             matchLabels: {app.kubernetes.io/component: tickets}
       ports: [{protocol: TCP, port: 8121}]
+    {{ else }}
+    - to:
+        - podSelector:
+            matchLabels: {app.kubernetes.io/component: ollama}
+      ports: [{protocol: TCP, port: 11434}]
     {{ end }}
     {{ end }}
     {{ end }}

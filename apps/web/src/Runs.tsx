@@ -19,7 +19,7 @@ export function Runs({locale,access}:ViewProps){
   const [incidents,options]=useState<Schema['Incident'][]>([])
   const [caseId,selectCase]=useState('')
   const [plan,selectPlan]=useState('')
-  const [strategy,mode]=useState<'single'|'multi'>('multi')
+  const [strategy,mode]=useState<'single'|'multi'>(access.team_enabled?'multi':'single')
   const [ticket,request]=useState(false)
   const [id,inspect]=useState(/^#[\da-f-]{36}$/i.test(location.hash)?location.hash.slice(1):'')
   const [error,fail]=useState('')
@@ -66,11 +66,11 @@ export function Runs({locale,access}:ViewProps){
           {incidents.map(c=><option key={c.incident_id}>{c.incident_id}</option>)}
         </select>
         <select aria-label={pt?'Estratégia':'Strategy'} value={strategy} onChange={e=>mode(e.target.value==='single'?'single':'multi')}>
-          <option value="single">{pt?'Agente único':'Single agent'}</option><option value="multi">{pt?'Equipe':'Team'}</option>
+          <option value="single">{pt?'Agente único':'Single agent'}</option>{access.team_enabled&&<option value="multi">{pt?'Equipe':'Team'}</option>}
         </select>
       </div>
       <div className="controls">
-        {plans.find(p=>p.id===plan)?.ticket&&<label className="choice"><input type="checkbox" checked={ticket} onChange={e=>request(e.target.checked)}/>
+        {access.ticket_enabled&&plans.find(p=>p.id===plan)?.ticket&&<label className="choice"><input type="checkbox" checked={ticket} onChange={e=>request(e.target.checked)}/>
           {pt?'Pedir aprovação para ticket':'Request ticket approval'}</label>}
         <button disabled={busy||!caseId} onClick={()=>void start('start')}>{pt?'Iniciar investigação':'Start investigation'}</button>
       </div>

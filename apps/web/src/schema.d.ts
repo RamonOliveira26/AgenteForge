@@ -2177,10 +2177,19 @@ export interface components {
             /** Permissions */
             permissions: string[];
             /**
+             * Profile
+             * @enum {string}
+             */
+            profile: "lab" | "test" | "staging" | "production";
+            /** Team Enabled */
+            team_enabled: boolean;
+            /**
              * Tenant Id
              * Format: uuid
              */
             tenant_id: string;
+            /** Ticket Enabled */
+            ticket_enabled: boolean;
             /**
              * User Id
              * Format: uuid

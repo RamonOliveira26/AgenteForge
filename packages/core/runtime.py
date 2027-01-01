@@ -1,9 +1,12 @@
 import json
 import logging
+import re
 from datetime import UTC, datetime
 from typing import Literal, Self
+from urllib.parse import urlsplit
 
 import psycopg
+from psycopg.conninfo import conninfo_to_dict
 from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from redis import Redis
@@ -25,6 +28,21 @@ class Settings(BaseSettings):
     local_digest: str = ""
     ollama_endpoint: str = "http://127.0.0.1:11434"
 
+    oidc_issuer: str = ""
+    session_secret: SecretStr | None = None
+
+    @property
+    def external(self) -> bool:
+        return self.profile in {"production", "staging"}
+
+    @property
+    def identity(self) -> bool:
+        return self.lab_oidc or (self.external and bool(self.oidc_issuer))
+
+    @property
+    def operational(self) -> bool:
+        return self.external or (self.profile=="lab" and self.local_demo)
+
     @model_validator(mode="after")
     def validate_profile(self) -> Self:
         if self.lab_oidc and (self.profile != "lab" or not self.local_demo):
@@ -40,6 +58,16 @@ class Settings(BaseSettings):
                 raise ValueError("PostgreSQL required")
             if not self.redis_url.get_secret_value().startswith("rediss://"):
                 raise ValueError("TLS required")
+            db = conninfo_to_dict(self.database_url.get_secret_value())
+            if db.get("user")!="forge_app" or db.get("sslmode")!="verify-full" or not db.get("host"):
+                raise ValueError("Dedicated TLS database runtime role required")
+            cache=urlsplit(self.redis_url.get_secret_value())
+            if not cache.hostname or cache.query or cache.fragment:
+                raise ValueError("Invalid Redis endpoint")
+            if self.ollama_endpoint!="http://ollama:11434" or not re.fullmatch("[a-f0-9]{64}",self.local_digest):
+                raise ValueError("In-cluster pinned model required")
+            if self.oidc_issuer and not re.fullmatch(r"https://(?:[a-z0-9-]+\.)+[a-z]{2,63}/realms/[a-zA-Z0-9_-]+",self.oidc_issuer):
+                raise ValueError("Invalid Keycloak issuer")
         return self
 
 

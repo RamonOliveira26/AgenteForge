@@ -23,8 +23,8 @@ def thread(org: UUID, run: UUID) -> RunnableConfig:
 def checkpoint_scope(
     config: Settings, org: UUID, run: UUID, lease: Lease | None = None
 ) -> Iterator[tuple[PostgresSaver, RunnableConfig]]:
-    if not config.database_url or config.profile != "lab" or not config.local_demo:
-        raise PermissionError("Not a local run")
+    if not config.database_url or not config.operational:
+        raise PermissionError("No execution profile")
     with psycopg.connect(
         config.database_url.get_secret_value(),
         autocommit=True,

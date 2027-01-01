@@ -135,7 +135,7 @@ def consume(config: Settings,run_id: UUID,generation: int) -> bool:
             complete(conn,key,generation)
             lease.finish(conn)
             return True
-        if not permitted(conn,run):
+        if not permitted(conn,run) or (config.external and (run.get("request_ticket") or run["strategy"] != "single")):
             conn.execute("""
                 UPDATE runs SET state='cancelled',version=version+1 WHERE tenant_id=%s AND id=%s
             """,key)
@@ -155,10 +155,10 @@ def consume(config: Settings,run_id: UUID,generation: int) -> bool:
         report=None
         try:
             limits_for(conn,key)
-            report=resume_action(conn,config,run)
+            report=None if config.external else resume_action(conn,config,run)
             if report is None:
                 report=execute_plan(conn,config,run)
-                if wait_for_action(conn,config,run,report):
+                if not config.external and wait_for_action(conn,config,run,report):
                     report=None
                     state="waiting_approval"
         except GenerationError as exc:
@@ -192,7 +192,7 @@ def consume(config: Settings,run_id: UUID,generation: int) -> bool:
 def tick(config: Settings) -> bool:
     if not ready(config):
         return False
-    if config.profile == "lab" and config.local_demo:
+    if config.operational:
         try:
             with turn(config):
                 expire(config)

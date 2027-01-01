@@ -23,7 +23,7 @@ def test_destinations(monkeypatch: pytest.MonkeyPatch) -> None:
         cluster_uid=str(uuid4()),
         url="https://forge.example.org",
         github_environment="production",
-        oidc_issuer="https://access.example.org/auth",
+        oidc_issuer="https://access.example.org/realms/approved",
         secret_refs={k: "af-" + k for k in SECRETS},
     )
     cfg = Configuration(
