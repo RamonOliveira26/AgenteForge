@@ -16,6 +16,8 @@ HTTP admission and approval. Missing trials count against completion. Bootstrap 
 answerable cases as paired clusters preserving three repetitions.
 The confidence interval describes uncertainty for this synthetic sample.
 
+Veja a [homologação posterior com validação das citações](qualification.md). A tabela abaixo preserva o resultado original.
+
 ## Resultados reservados / Held-out results
 
 Em 30/12/2026, de 08:46:53 a 09:13:33 UTC, o Ollama 0.40.26 fez 720

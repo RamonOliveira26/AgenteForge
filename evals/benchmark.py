@@ -85,6 +85,7 @@ def run(split: str, model: Ollama | None, limit: int | None) -> dict[str, Any]:
         )
     ).hexdigest()
     spec = {
+        "purpose": "release-qualification-v1",
         "mode": mode,
         "model": provider.model if provider else "rules-v1",
         "digest": provider.digest if provider else None,

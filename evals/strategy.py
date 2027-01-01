@@ -127,6 +127,21 @@ class LocalRun:
         }
 
 
+def grounded(proposal: dict[str, Any], sources: list[Source]) -> dict[str, Any]:
+    """Only corroborate facts the model actually cited. Never infer another finding."""
+    cited = proposal["citations"]
+    allowed = {s.id: s for s in sources}
+    if len(cited) == len(set(cited)) and all(c in allowed for c in cited):
+        proof = Rules().investigate([allowed[c] for c in cited])
+        if (
+            proof.finding == proposal["finding"]
+            and set(proof.citations) == set(cited)
+            and proof.confidence == proposal["confidence"]
+        ):
+            return proposal
+    return {"finding": "insufficient_evidence", "citations": [], "confidence": "unknown"}
+
+
 def perform(case: dict[str, Any], strategy: str, model: Ollama | None, seed: int) -> dict[str, Any]:
     if strategy not in ("single", "multi"):
         raise ValueError("Unknown strategy")
@@ -134,11 +149,13 @@ def perform(case: dict[str, Any], strategy: str, model: Ollama | None, seed: int
     started = monotonic()
     row: dict[str, Any] = {"id": case["id"], "status": "ok", "action": "none"}
     calls = 0
+    proposal: dict[str, Any] = {}
     if model:
         local = LocalRun(model, seed)
         try:
             model.probe()
-            row.update(local.decide(sources, strategy))
+            proposal = local.decide(sources, strategy)
+            row.update(grounded(proposal, sources))
         except (GenerationError, httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
             row["status"] = (
                 "timeout"
@@ -155,4 +172,8 @@ def perform(case: dict[str, Any], strategy: str, model: Ollama | None, seed: int
             Rules().investigate(sources) if strategy == "single" else coordinate(sources).report
         )
         row.update(result.model_dump(include={"finding", "citations", "confidence"}))
-    return {"observation": {**row, "duration_s": round(monotonic() - started, 6)}, "calls": calls}
+    return {
+        "observation": {**row, "duration_s": round(monotonic() - started, 6)},
+        "calls": calls,
+        "proposal": proposal,
+    }
