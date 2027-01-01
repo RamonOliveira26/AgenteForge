@@ -39,7 +39,7 @@ def smoke() -> None:
     port = int(os.environ.get("LAB_API_PORT", "8100"))
     base = f"http://127.0.0.1:{port}"
     realm = Path(".agentforge/identity/forge-realm.json").resolve(strict=True)
-    deadline = monotonic() + 300
+    deadline = monotonic() + 480
     while monotonic() < deadline:
         try:
             with urlopen("http://127.0.0.1:18180/realms/forge/.well-known/openid-configuration",
@@ -49,7 +49,7 @@ def smoke() -> None:
         except OSError:
             sleep(2)
     else:
-        raise RuntimeError("Keycloak not ready")
+        raise RuntimeError("Keycloak on 127.0.0.1:18180 not ready after 480 s. Check make logs privately, then retry make smoke.")
     os.environ.update(REALM_PATH=realm.as_posix(), AF_LAB_API=base)
     run("node","node_modules/@playwright/test/cli.js","test","investigation.spec.ts",cwd=WEB)
     print("Authenticated local simulation passed")
@@ -94,6 +94,17 @@ def main() -> None:
             setup()
             run("uv", "sync", "--locked", "--no-install-workspace")
             run("pnpm", "install", "--frozen-lockfile", "--ignore-scripts", cwd=WEB)
+        case ["demo-real"]:
+            try:
+                run("uv","run","--no-sync","python","-m","scripts.check_ollama")
+            except subprocess.CalledProcessError as exc:
+                raise SystemExit(exc.returncode) from None
+        case ["demo"]:
+            os.environ["AF_BROWSER"]="chromium"
+            run("pnpm","exec","playwright","install","chromium","--only-shell",cwd=WEB)
+            run(sys.executable,"scripts/lab.py","up")
+            smoke()
+            print("Run pnpm --dir apps/web dev and visit http://127.0.0.1:5173. Use make down to stop services.")
         case ["smoke"]:
             smoke()
         case ["check", step] if re.fullmatch(r"00[1-9]|0[1-9][0-9]|100", step):

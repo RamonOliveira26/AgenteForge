@@ -21,10 +21,17 @@ test('SSE, repeated clicks and independent replay',async({page,context,network})
     await context.setOffline(true)
     await expect(page.getByText('Reconectando…',{exact:true})).toBeVisible()
   }finally{
-    await context.setOffline(false)
-    network.forcedOffline=false
+    // An in-flight request can deliver its offline error after setOffline(false).
+    // Close the fault window on the first successful refresh of this exact run.
+    const restored=page.waitForResponse(r=>r.url().endsWith('/api/v1/runs/'+id)&&r.status()===200)
+    try{
+      await context.setOffline(false)
+      await restored
+      await expect(page.getByText('Reconectando…',{exact:true})).toHaveCount(0)
+    }finally{
+      network.forcedOffline=false
+    }
   }
-  await expect(page.getByText('Reconectando…',{exact:true})).toHaveCount(0)
   await expect(page.getByRole('button',{name:'Reexecutar'})).toBeVisible({timeout:90000})
   await page.reload()
   await expect(page.getByRole('button',{name:'Reexecutar'})).toBeVisible({timeout:90000})

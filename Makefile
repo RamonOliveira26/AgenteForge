@@ -30,8 +30,13 @@ check:
 verify:
 	$(PYTHON) scripts/quality.py verify $(PHASE)
 
-demo: up
-	$(PYTHON) scripts/quality.py smoke
+.PHONY: demo-real
+
+demo: setup
+	$(PYTHON) scripts/quality.py demo
+
+demo-real: setup
+	$(PYTHON) scripts/quality.py demo-real
 
 smoke:
 	$(PYTHON) scripts/quality.py smoke

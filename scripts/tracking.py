@@ -157,11 +157,11 @@ def available(*command: str) -> bool:
 
 def doctor() -> Data:
     current = {name: available(name, "--version") for name in ("git", "node", "pnpm", "uv")}
-    current["python"] = sys.version_info >= (3, 12)
+    current["python"] = sys.version_info[:2] == (3, 12)
     current["compose"] = available("docker", "compose", "version")
     current["engine"] = available("docker", "info")
     ports = {}
-    for port in (5173, 8100, 55432, 56379):
+    for port in (5173, 8100, 18180):
         with socket.socket() as sock:
             try:
                 sock.bind(("127.0.0.1", port))

@@ -3,6 +3,7 @@ import argparse
 import os
 import re
 import secrets
+import socket
 import subprocess
 from pathlib import Path
 
@@ -38,6 +39,27 @@ def project_name(instance: str) -> str:
     return "agentforge-lab-" + instance
 
 
+def verify_ports(project: str, port: str) -> None:
+    if not re.fullmatch("[1-9][0-9]{3,4}", port) or int(port)>65535 or int(port) in (18180,5173):
+        raise ValueError("LAB_API_PORT requires a distinct port from 1000 to 65535")
+    for service, number in (("console",5173),("api",int(port)),("identity",18180)):
+        try:
+            with socket.socket() as sock:
+                sock.bind(("127.0.0.1",number))
+        except OSError as exc:
+            if service!="console":
+                own=subprocess.check_output([
+                    "docker","ps","--filter","label=com.docker.compose.project="+project,
+                    "--filter","label=com.docker.compose.service="+service,
+                    "--format","{{.Ports}}"
+                ],text=True)
+                if f"127.0.0.1:{number}->" in own:
+                    continue
+            raise RuntimeError(
+                f"{service} needs 127.0.0.1:{number}. Check make doctor and stop the conflicting demo or Vite before retrying."
+            ) from exc
+
+
 def compose(*args: str) -> None:
     if os.getenv("AF_PROFILE", "lab") != "lab":
         raise SystemExit("Lab profile required")
@@ -56,6 +78,7 @@ def main() -> None:
     parser.add_argument("action", choices=["setup", "identity", *actions])
     args = parser.parse_args()
     if args.action in {"identity","up"}:
+        verify_ports(project_name(os.getenv("AF_LAB_INSTANCE","")),os.getenv("LAB_API_PORT","8100"))
         provision()
         os.environ["AF_LAB_OIDC"] = "true"
         args.action = "up"

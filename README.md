@@ -12,9 +12,9 @@ Use Python 3.12, uv 0.14.0, Node 24.24.0, pnpm 11.25.0, GNU Make, Git and Docker
 
 For a second checkout on the same Docker host, set `AF_LAB_INSTANCE=second` for every command, including shutdown. Stop the first demo to free the ports. Each instance has its own volumes and credentials.
 
+See the [interview walkthrough](docs/project/interview.md). Run `make demo-real` for a separate local model call after pinning its name and digest. The browser demo uses synthetic rules.
+
 ```sh
-make setup
-pnpm --dir apps/web exec playwright install chromium --only-shell
 make demo
 pnpm --dir apps/web dev
 ```

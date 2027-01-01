@@ -12,9 +12,9 @@ Use Python 3.12, uv 0.14.0, Node 24.24.0, pnpm 11.25.0, GNU Make, Git e Docker c
 
 Para outro clone no mesmo Docker, defina `AF_LAB_INSTANCE=second` em todos os comandos, inclusive no encerramento. Pare a primeira demonstração para liberar as portas. Cada instância tem volumes e credenciais próprios.
 
+Consulte o [roteiro de apresentação](docs/project/interview.md). Use `make demo-real` para uma chamada separada ao modelo local após fixar nome e digest. A demonstração no navegador usa regras sintéticas.
+
 ```sh
-make setup
-pnpm --dir apps/web exec playwright install chromium --only-shell
 make demo
 pnpm --dir apps/web dev
 ```

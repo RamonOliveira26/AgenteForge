@@ -48,14 +48,7 @@ def check() -> None:
             if "docs/project/console.png" not in body:
                 raise ValueError("No demo screenshot")
             commands.add(tuple(re.findall(r"(?m)^(?:make |pnpm ).+$", body)))
-    if commands != {
-        (
-            "make setup",
-            "pnpm --dir apps/web exec playwright install chromium --only-shell",
-            "make demo",
-            "pnpm --dir apps/web dev",
-        )
-    }:
+    if commands != {("make demo","pnpm --dir apps/web dev")}:
         raise ValueError("Quickstarts diverged")
     png = (ROOT / "docs/project/console.png").read_bytes()
     if not png.startswith(b"\x89PNG\r\n\x1a\n") or len(png) < 10000:

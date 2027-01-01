@@ -2,18 +2,21 @@
 
 import json
 import os
+import re
 from pathlib import Path
 from time import monotonic
 
-from packages.models.base import Request
+from packages.models.base import GenerationError, Request
 from packages.models.ollama import Ollama
 
 
 def main() -> None:
     name = os.getenv("AF_LOCAL_MODEL", "")
     digest = os.getenv("AF_LOCAL_DIGEST", "")
-    if not name or not digest:
-        raise SystemExit("Local weights and reviewed digest required")
+    if not name or not re.fullmatch("[a-f0-9]{64}", digest):
+        raise SystemExit(
+            "Set AF_LOCAL_MODEL and AF_LOCAL_DIGEST for installed local weights. No model was downloaded."
+        )
     provider = Ollama(name, digest)
     inventory = provider.probe()
     sample = json.loads(Path("examples/incidents/lab.json").read_text(encoding="utf8"))[0]
@@ -34,10 +37,18 @@ def main() -> None:
                 "model": result.done.model,
                 "elapsed_s": result.elapsed,
                 "incident": sample["incident_id"],
+                "mode": "local inference",
+                "verified_diagnosis": False,
+                "response": result.parsed,
             }
         )
     )
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (GenerationError, OSError, ValueError):
+        raise SystemExit(
+            "Local inference unavailable. Check Ollama on loopback and the installed model digest."
+        ) from None
