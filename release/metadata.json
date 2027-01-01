@@ -1,0 +1,19 @@
+{
+  "version": "1.0.0",
+  "publication": "requires-owner-approval",
+  "assets": [
+    "SHA256SUMS",
+    "agentforge.tgz",
+    "api.cdx.json",
+    "migrate.cdx.json",
+    "provenance.json",
+    "release-manifest.json",
+    "web.cdx.json",
+    "worker.cdx.json"
+  ],
+  "compatibility": {
+    "api": "v1",
+    "database": "0033",
+    "checkpoint": 1
+  }
+}

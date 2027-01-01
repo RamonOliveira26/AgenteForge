@@ -12,7 +12,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from redis import Redis
 from redis.exceptions import RedisError
 
-VERSION = "1.0.0.dev0"
+VERSION = "1.0.0"
 logger = logging.getLogger("agentforge")
 
 

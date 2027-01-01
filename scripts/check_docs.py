@@ -12,6 +12,8 @@ DOCS = (
     "CONTRIBUTING.md",
     "SUPPORT.md",
     "SECURITY.md",
+    "CHANGELOG.md",
+    "release/notes.md",
 )
 
 

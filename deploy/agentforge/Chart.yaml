@@ -2,6 +2,6 @@ apiVersion: v2
 name: agentforge
 description: AgentForge API, console, worker and schema migration
 type: application
-version: 1.0.0-dev.0
-appVersion: "1.0.0.dev0"
+version: 1.0.0
+appVersion: "1.0.0"
 kubeVersion: ">=1.30.0-0"
