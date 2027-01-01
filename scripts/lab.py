@@ -1,6 +1,7 @@
 """Local, disposable lab. Never load a shell script as configuration."""
 import argparse
 import os
+import re
 import secrets
 import subprocess
 from pathlib import Path
@@ -29,6 +30,14 @@ def setup(path: Path = ENV) -> None:
                 f.write(f"\nAPP_PASSWORD={secrets.token_hex(32)}\n")
 
 
+def project_name(instance: str) -> str:
+    if not instance:
+        return "agentforge-lab"
+    if not re.fullmatch(r"[a-z0-9]{1,24}", instance):
+        raise ValueError("Invalid AF_LAB_INSTANCE")
+    return "agentforge-lab-" + instance
+
+
 def compose(*args: str) -> None:
     if os.getenv("AF_PROFILE", "lab") != "lab":
         raise SystemExit("Lab profile required")
@@ -37,7 +46,7 @@ def compose(*args: str) -> None:
     extra = ["-f","ops/identity.yaml"] if os.getenv("AF_LAB_OIDC") == "true" else []
     env.pop("REALM_PATH", None)
     subprocess.run(["docker", "compose", "--env-file", str(ENV), "-f", "compose.yaml", *extra,
-                    "-p", "agentforge-lab", *args], env=env, check=True)
+                    "-p", project_name(os.getenv("AF_LAB_INSTANCE", "")), *args], env=env, check=True)
 
 
 def main() -> None:
