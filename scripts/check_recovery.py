@@ -24,6 +24,11 @@ def recovery_compose(destination: Path) -> None:
     spec = import_module("yaml").safe_load(Path("compose.yaml").read_text(encoding="utf8"))
     roles = ("db", "queue", "migrate", "worker", "readers", "tickets")
     services = {role: spec["services"][role] for role in roles}
+    services["worker"]["environment"] = {
+        **services["worker"]["environment"],
+        "AF_METRICS_SERVICE": "worker",
+        "AF_METRICS_POD_IP": "127.0.0.1",
+    }
     networks = {key: spec["networks"][key] for key in ("lab", "evidence", "actions")}
     if not all(net.get("internal") is True for net in networks.values()):
         raise ValueError("Recovery requires internal networks")
@@ -109,9 +114,10 @@ def recover(
     done: str,
     deleted: str,
     queued: str,
+    cancelled: str,
 ) -> None:
     assert os.getenv("AF_PROFILE", "lab") == "lab"
-    for value in (paused, done, deleted, queued):
+    for value in (paused, done, deleted, queued, cancelled):
         UUID(value)
     source("stop", "api", "worker")
     assert sql("SELECT count(*) FROM worker_leases WHERE expires_at>clock_timestamp()") == "0"
@@ -152,6 +158,11 @@ with psycopg.connect(os.environ['AF_DATABASE_URL'],row_factory=dict_row) as conn
         deleted,
     )
     journal = source("run", "--rm", "-T", "migrate", "python", "-c", JOURNAL).encode()
+    source("stop", "queue")
+    assert "queue" not in source("ps", "--services", "--status", "running").splitlines()
+    before = f"SELECT count(*) FROM usage_entries WHERE run_id IN ('{done}','{paused}')"
+    historical_usage = sql(before)
+    assert int(historical_usage) > 0
     user_count = sql("SELECT count(*) FROM users")
     last = float(sql("SELECT extract(epoch FROM clock_timestamp())"))
     with TemporaryDirectory() as folder:
@@ -280,6 +291,49 @@ with psycopg.connect(os.environ['AF_DATABASE_URL'],row_factory=dict_row) as conn
                 sleep(2)
             assert query(f"SELECT state FROM runs WHERE id='{paused}'") == "waiting_approval"
             assert query(f"SELECT state FROM runs WHERE id='{done}'") == "succeeded"
+            assert query(f"SELECT state FROM runs WHERE id='{cancelled}'") == "cancelled"
+            assert query(f"SELECT count(*) FROM usage_entries WHERE run_id='{cancelled}'") == "0"
+            assert query(before) == historical_usage
+            assert (
+                query(f"SELECT count(DISTINCT attempt) FROM usage_entries WHERE run_id='{queued}'")
+                == "1"
+            )
+            assert (
+                query(f"SELECT count(*) FROM events WHERE run_id='{queued}' AND kind='report'")
+                == "1"
+            )
+            assert (
+                query(
+                    f"SELECT count(*) FROM reservations WHERE run_id IN ('{done}','{paused}','{cancelled}','{queued}') AND paid"
+                )
+                == "0"
+            )
+            assert (
+                query(
+                    f"SELECT count(*) FROM outbox WHERE run_id IN ('{cancelled}','{queued}') AND complete_at IS NULL"
+                )
+                == "0"
+            )
+            max_age = float(
+                query(f"""
+                WITH waited AS (
+                  SELECT r.id, extract(epoch FROM min(e.occurred_at)-r.created_at) AS age
+                  FROM runs r JOIN events e ON e.run_id=r.id AND e.tenant_id=r.tenant_id
+                  WHERE r.id IN ('{queued}','{done}','{cancelled}','{paused}')
+                    AND e.kind IN ('running','cancelled') GROUP BY r.id, r.created_at
+                )
+                SELECT max(age) FROM waited HAVING count(*)=4 AND min(age)>=0
+            """)
+            )
+            metrics = target(
+                "exec",
+                "-T",
+                "worker",
+                "python",
+                "-c",
+                "from urllib.request import urlopen; print(urlopen('http://127.0.0.1:9411/metrics',timeout=5).read().decode())",
+            )
+            assert 'af_execution_seconds_count{outcome="succeeded"} 1.0' in metrics
             assert query("SELECT count(*) FROM ticket_receipts") == "1"
             assert query("SELECT count(*) FROM events WHERE kind='report'") == "2"
             assert query("SELECT count(*) FROM approvals WHERE status='waiting'") == "1"
@@ -304,10 +358,16 @@ with psycopg.connect(os.environ['AF_DATABASE_URL'],row_factory=dict_row) as conn
                 "ticket_count": 1,
                 "revoked": True,
                 "pending_preserved": True,
+                "max_queue_age_s": max_age,
+                "source_queue_stopped": True,
+                "worker_success_metric": True,
+                "cancelled_preserved": True,
+                "paid_reservations": 0,
+                "historical_entries": int(historical_usage),
                 "deletion_replayed": True,
                 "source_intact": True,
             }
-            atomic(Path(".agentforge/evidence/075/restore.json"), proof)
+            atomic(Path(".agentforge/evidence/095/continuity.json"), proof)
             assert 0 <= gap <= 900 and elapsed <= 1800
             print("Recovery passed", json.dumps(proof))
         finally:

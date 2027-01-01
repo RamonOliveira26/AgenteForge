@@ -121,8 +121,20 @@ def verify_approvals(base: str, cookie: str, run: Callable[..., str], *, recover
         waiting=ask("pending")
         until(waiting,"waiting_approval")
         run("stop","worker")
+        cancelled=ask("cancel-before-backup",strategy="single",request_ticket=False)
+        cancel_request = Request(
+            base + "/api/v1/runs/" + cancelled + "/cancel", data=b"{}",
+            headers={
+                "Cookie":cookie,"Content-Type":"application/json",
+                "Origin":"http://127.0.0.1:5173",
+                "Idempotency-Key":"cancel-before-copy",
+                "X-CSRF-Token":get("/api/v1/csrf")["token"],
+            },
+        )
+        with urlopen(cancel_request,timeout=30) as reply:
+            assert json.load(reply)["state"]=="cancelled"
         queued=ask("delivery",strategy="single",request_ticket=False)
-        recover(run,sql,waiting,paused,removed,queued)
+        recover(run,sql,waiting,paused,removed,queued,cancelled)
         return
     assert choose(saved, "approved", cookie) == 403
     with ThreadPoolExecutor(max_workers=2) as pool:
