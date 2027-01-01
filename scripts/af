@@ -10,5 +10,12 @@ if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] in TOOLS:
         script = "scripts/" + TOOLS[sys.argv[1]] + ".py"
         command = ["uv", "run", "--no-sync", "python", script, *sys.argv[2:]]
+        if sys.argv[1] == "release" and "--integrated-lab" in sys.argv:
+            with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                  text=True, errors="replace") as child:
+                assert child.stdout
+                for line in child.stdout:
+                    print("[rehearsal]", line.rstrip(), flush=True)
+                sys.exit(child.wait())
         sys.exit(subprocess.run(command, check=False).returncode)
     main()

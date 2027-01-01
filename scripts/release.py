@@ -23,7 +23,31 @@ def run() -> int:
     parser.add_argument("--mode", choices=["release", "rehearsal"], default="release")
     parser.add_argument("--version", required=True, choices=["1.0.0"])
     parser.add_argument("--interrupt", choices=[s[1] for s in STEPS])
+    parser.add_argument("--integrated-lab", action="store_true")
     a = parser.parse_args()
+    if a.integrated_lab:
+        if (a.mode, a.action) != ("rehearsal", "run") or a.phase or a.interrupt:
+            parser.error("Integrated lab requires rehearsal run and controls its own interruptions")
+        from check_rehearsal import rehearse
+
+        try:
+            rehearse()
+        except Exception as exc:
+            import traceback
+
+            print(
+                json.dumps(
+                    {
+                        "mode": "rehearsal",
+                        "trace": [
+                            f"{entry.name}:{entry.lineno}"
+                            for entry in traceback.extract_tb(exc.__traceback__)
+                        ],
+                    }
+                )
+            )
+            raise
+        return 0
     if (a.action == "phase") != bool(a.phase) or (a.interrupt and a.mode != "rehearsal"):
         parser.error("Use --phase with phase and --interrupt only in rehearsal")
     sha = git("rev-parse", "HEAD")

@@ -16,9 +16,9 @@ from check_promotion import route
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from kube_lab import Lab, database
-from promotion import ROUTE, active, switch
+from promotion import ROUTE, active, cutover, exclusive, switch
 from rollback import MAINTENANCE, reverse
-from rollout_lab import apply_candidate, references, workspace
+from rollout_lab import apply_candidate, inspect_pods, references, workspace
 from tracking import atomic
 
 BLUE, GREEN = "forge-blue", "forge-green"
@@ -82,7 +82,7 @@ HTTPServer(('0.0.0.0',8080),Down).serve_forever()
     lab.kubectl("wait", "--for=condition=Ready", "pod/maintenance", "--timeout=120s")
 
 
-def exercise(lab: Lab, m: dict[str, Any], chart: Path) -> None:
+def exercise(lab: Lab, m: dict[str, Any], chart: Path, *, promote_again: bool = False) -> None:
     k = lab.kubectl
     database(lab)
     issuer = Ed25519PrivateKey.generate()
@@ -245,6 +245,23 @@ def exercise(lab: Lab, m: dict[str, Any], chart: Path) -> None:
             sleep(2)
         assert sql("SELECT count(*) FROM runs;") == "1"
         assert sql("SELECT version_num FROM alembic_version;") == schema
+        if promote_again:
+            with exclusive(k):
+                before = active(k, HOST)
+                assert before[0] == BLUE
+                # Fault injection only changed replicas. Restore those exact deployments
+                # without touching the completed migration job or rebuilding any image.
+                print("Rehearsal restoring isolated green replicas", flush=True)
+                for role in ("api", "web"):
+                    target = "deployment/" + GREEN + "-" + role
+                    k("scale", target, "--replicas=1")
+                    k("rollout", "status", target, "--timeout=180s")
+                assert inspect_pods(lab, "forge", m, GREEN) == {"web", "api", "migrate"}
+                cutover(k, HOST, before, GREEN, 1, 1)
+                check(GREEN)
+                assert get(path)[1]["state"] == "succeeded"
+                assert sql("SELECT count(*) FROM runs;") == "1"
+            return
         atomic(
             Path(".agentforge/evidence/089/rollback.json"),
             {
