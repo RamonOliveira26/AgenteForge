@@ -24,7 +24,8 @@ SUITES = {1: ["scripts/check_lab.py", "scripts/check_storage.py", "scripts/check
              "scripts/check_gate.py"],
           9:["scripts/check_images.py","scripts/check_chart.py","scripts/check_edge.py","scripts/check_targets.py",
              "scripts/check_ci.py","scripts/check_artifacts.py","scripts/check_staging.py","scripts/check_promotion.py",
-             "scripts/check_rollback.py","scripts/check_release.py"]}
+             "scripts/check_rollback.py","scripts/check_release.py"],
+          10:["scripts/check_freeze.py"]}
 
 
 def run(*args: str, cwd: Path = Path(".")) -> None:
@@ -116,7 +117,7 @@ def main() -> None:
             started = datetime.now(UTC).isoformat()
             check()
             for path in suites:
-                if path=="scripts/check_recovery.py" or path in SUITES[9]:
+                if path=="scripts/check_recovery.py" or path in SUITES[9] or path in SUITES[10]:
                     run("uv","run","--no-sync","python",path)
                 else:
                     run(sys.executable, path)

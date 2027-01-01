@@ -20,6 +20,10 @@ Clients use the v1 paths and the checked-in OpenAPI contract. Accept additive fi
 
 ## Limitations
 
+Consulte o [índice de evidências](evidence.md) e o [contrato da versão](v1.0.0.yaml) antes de promover a candidata. A avaliação com o modelo local alcançou 55 e 56 acertos sustentados em 120 tentativas por estratégia, abaixo da meta de 80%. A promoção permanece bloqueada.
+
+Review the [qualification results](../docs/project/qualification.md) before considering deployment. Both strategies failed the cause accuracy threshold. Repeat the campaign on the approved target and revision. The version number and these notes confer no publication rights or production approval.
+
 A demonstração usa tickets fictícios. O Llama local não atingiu todas as metas. A distribuição requer autorização do titular e não inclui pesos do modelo.
 
 The lab ticket and interactive team strategy are synthetic. Real local inference did not meet all acceptance thresholds. The offline benchmark does not authorize live usage. Deployment, licensing and distribution require separate approval. Model weights and infrastructure are excluded.

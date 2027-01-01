@@ -4,12 +4,35 @@ import json
 import secrets
 import subprocess
 import tarfile
+import tomllib
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
+
+
+def check_layer(previous_lock: bytes, current_lock: bytes) -> None:
+    """Only the four local version bumps are outside the installed dependency layer."""
+    old = tomllib.loads(previous_lock.decode())
+    current = tomllib.loads(current_lock.decode())
+    workspace = {
+        "agentforge": {"virtual": "."},
+        "agentforge-api": {"editable": "apps/api"},
+        "agentforge-worker": {"editable": "apps/worker"},
+        "agentforge-core": {"editable": "packages/core"},
+    }
+    # ops/lab.Dockerfile runs uv sync --no-install-workspace.
+    for pkg in old["package"]:
+        if (
+            pkg["name"] in workspace
+            and pkg["source"] == workspace[pkg["name"]]
+            and pkg["version"] == "1.0.0.dev0"
+        ):
+            pkg["version"] = "1.0.0"
+    if old != current:
+        raise RuntimeError("Build the older dependency layer before comparing")
 
 
 def previous(folder: Path) -> str:
@@ -34,10 +57,7 @@ def previous(folder: Path) -> str:
     )
     with tarfile.open(fileobj=BytesIO(stream)) as archive:
         archive.extractall(folder, filter="data")
-    if (folder / "uv.lock").read_bytes().replace(b"\r\n", b"\n") != Path(
-        "uv.lock"
-    ).read_bytes().replace(b"\r\n", b"\n"):
-        raise RuntimeError("Build the older dependency layer before comparing")
+    check_layer((folder / "uv.lock").read_bytes(), Path("uv.lock").read_bytes())
     return ref
 
 

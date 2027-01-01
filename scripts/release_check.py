@@ -8,10 +8,10 @@ from pathlib import Path
 from typing import Any
 
 from check_docs import check
+from check_freeze import contract
 from history import audit, parse
 from preflight import load
 from tracking import atomic, git, utc
-from versioning import verify
 
 
 def verify_contracts(through: int, candidate: bool) -> dict[str, Any]:
@@ -25,7 +25,7 @@ def verify_contracts(through: int, candidate: bool) -> dict[str, Any]:
             raise ValueError("All candidate changes must be reviewed")
         result["candidate_tree"] = git("write-tree")
     check()
-    verify()
+    contract()
     subprocess.run([sys.executable, "scripts/check_ci.py"], check=True)
     subprocess.run([sys.executable, "-m", "scripts.schema", "--check"], check=True)
     migrations = sorted(Path("packages/storage/versions").glob("[0-9]*.py"))

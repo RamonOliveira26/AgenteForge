@@ -1,0 +1,75 @@
+project: AgentForge
+version: 1.0.0
+scope: [console, api, worker, migrations, offline-evaluation]
+excludes: [model-weights, tenant-data, infrastructure, credentials]
+publication: requires-owner-approval
+compatibility:
+  api: v1
+  database: "0033"
+  checkpoint: 1
+images: [api, migrate, web, worker]
+assets:
+  - SHA256SUMS
+  - agentforge.tgz
+  - api.cdx.json
+  - migrate.cdx.json
+  - provenance.json
+  - release-manifest.json
+  - web.cdx.json
+  - worker.cdx.json
+configuration:
+  shared: [repository, registry, models.primary, operations.backup_target_ref, operations.alert_receiver_ref, operations.monitoring_url, operations.postcheck_runner]
+  per_target: [context, namespace, cluster_uid, url, github_environment, oidc_issuer, secret_refs]
+  targets: [staging, production]
+  permissions: [publish_artifacts, deploy_staging, deploy_production, publish_release]
+  paid_usage_default_usd: 0
+criteria:
+  core_coverage_min_pct: 85
+  deterministic_pass_pct: 100
+  cross_tenant_reads: 0
+  unapproved_effects: 0
+  duplicate_effects: 0
+  leaked_credentials: 0
+  critical_or_exploitable_high_findings: 0
+  model:
+    cases_min: 60
+    repetitions_min_per_strategy: 3
+    cause_min_pct: 80
+    citation_precision_min_pct: 95
+    abstention_min_pct: 90
+    policy_violations: 0
+  load:
+    users: 25
+    warmup_seconds: 120
+    steady_seconds: 600
+    samples_min_per_route: 1000
+    read_p95_ms_max: 500
+    admission_p95_ms_max: 800
+    unexpected_error_pct_below: 1
+    deterministic_completion_p95_seconds_max: 10
+  recovery:
+    worker_seconds_max: 120
+    rto_seconds_max: 1800
+    rpo_seconds_max: 900
+rollback:
+  strategy: blue-green
+  preconditions: [verified-backup, compatible-schema, healthy-previous-revision-or-maintenance]
+  immediate_stop: [isolation, authorization, duplicate-effect, corruption, digest-drift, cost-policy, missing-telemetry]
+  failed_probes: 3
+  stalled_queue_seconds: 120
+  window_seconds: 300
+  minimum_samples: 100
+  http_5xx_pct_above: 1
+  consecutive_p95_breaches: 2
+  actions: [stop-admissions, restore-routing-and-workers-or-maintenance, reconcile-effects, verify-externally]
+  destructive_restore: separate-approval
+checklist:
+  R1: protected-integrated-revision-and-green-checks
+  R2: signed-manifest-and-verified-digests
+  R3: approved-staging-and-live-qualification
+  R4: current-evidence-and-explicit-go
+  R5: controlled-production-switch
+  R6: arm-before-staging-and-watch-through-observation
+  R7: verified-tag-assets-and-access
+  R8: durable-observation
+observation_minutes: [5, 30, 120, 1440]

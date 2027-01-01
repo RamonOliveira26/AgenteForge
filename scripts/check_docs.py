@@ -14,6 +14,7 @@ DOCS = (
     "SECURITY.md",
     "CHANGELOG.md",
     "release/notes.md",
+    "release/evidence.md",
 )
 
 

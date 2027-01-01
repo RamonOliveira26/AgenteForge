@@ -61,7 +61,7 @@ def validate(body: str) -> None:
                 raise ValueError("Credentials or shallow history")
     for key, required in {
         "engineering": ["make check", "--cov-fail-under=85", "check_ci.py"],
-        "integration": ["playwright install", "make verify PHASE="],
+        "integration": ["playwright install", "make verify PHASE=10"],
         "supply": ["--download-db-only", "make supply-chain"],
     }.items():
         commands = "\n".join(s.get("run", "") for s in jobs[key]["steps"])
