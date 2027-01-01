@@ -56,3 +56,8 @@ verify-agentops:
 .PHONY: benchmark-agents
 benchmark-agents:
 	$(PYTHON) scripts/quality.py benchmark $(BENCH_ARGS)
+
+.PHONY: release-check
+THROUGH ?= 100
+release-check: check
+	$(PYTHON) scripts/quality.py release-check --through $(THROUGH) $(CANDIDATE)

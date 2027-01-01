@@ -94,6 +94,8 @@ def main() -> None:
             setup()
             run("uv", "sync", "--locked", "--no-install-workspace")
             run("pnpm", "install", "--frozen-lockfile", "--ignore-scripts", cwd=WEB)
+        case ["release-check",*args]:
+            run("uv","run","--no-sync","python","scripts/release_check.py",*args)
         case ["demo-real"]:
             try:
                 run("uv","run","--no-sync","python","-m","scripts.check_ollama")

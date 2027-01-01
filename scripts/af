@@ -4,7 +4,7 @@ import sys
 
 from tracking import main
 
-TOOLS = {"preflight": "preflight", "bootstrap": "bootstrap_target", "artifacts": "artifacts", "deploy": "deploy", "rollback": "rollback", "release": "release"}
+TOOLS = {"history": "history", "preflight": "preflight", "bootstrap": "bootstrap_target", "artifacts": "artifacts", "deploy": "deploy", "rollback": "rollback", "release": "release"}
 
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] in TOOLS:
